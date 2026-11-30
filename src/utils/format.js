@@ -33,6 +33,21 @@ export function fieldLabel(field) {
 	}
 }
 
+/** Key of the extra identificatie item that holds the durable record ID. */
+export const RECORD_ID_KEY = 'identificatie-record-id'
+
+/**
+ * The visible label of one item of the metadata response.
+ *
+ * @param {{ key?: string, field: string }} item item from the server
+ * @return {string}
+ */
+export function itemLabel(item) {
+	return item.key === RECORD_ID_KEY
+		? t('archiefmeta', 'Record ID')
+		: fieldLabel(item.field)
+}
+
 /**
  * Formats a date and time string for display, or returns it unchanged when it is not a date.
  *
@@ -98,6 +113,22 @@ export function formatDetails(details) {
 	}
 	if (details.kenmerkSysteem) {
 		lines.push(t('archiefmeta', 'Issued by: {system}', { system: details.kenmerkSysteem }))
+	}
+	if (details.identificatieBron) {
+		lines.push(t('archiefmeta', 'Issued by: {system}', { system: details.identificatieBron }))
+	}
+	if (details.carrier === 's3-object-tag') {
+		lines.push(details.tagState === 'failed'
+			? t('archiefmeta', 'The storage tag could not be written yet. Nextcloud keeps the record ID and tries again on the next change.')
+			: t('archiefmeta', 'Travels with the object as an S3 object tag'))
+	} else if (details.carrier === 'nextcloud') {
+		lines.push(t('archiefmeta', 'Kept in Nextcloud only. This storage cannot carry it with the object.'))
+	}
+	if (details.copiedFrom) {
+		lines.push(t('archiefmeta', 'Copy of record {record}', { record: details.copiedFrom }))
+	}
+	if (details.relinkedFrom) {
+		lines.push(t('archiefmeta', 'Found again after the file ID changed (was {fileId})', { fileId: details.relinkedFrom }))
 	}
 	if (details.instanceId) {
 		lines.push(t('archiefmeta', 'Nextcloud instance: {instance}', { instance: details.instanceId }))

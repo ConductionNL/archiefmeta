@@ -35,4 +35,17 @@ interface IMetadataStore {
 	 * @return list<FieldValue> the stored values, in field order
 	 */
 	public function load(int $fileId): array;
+
+	/**
+	 * Stores the durable record ID of a file, read-only for all users.
+	 *
+	 * It is kept apart from the fields that save() replaces, because it is an
+	 * extra identificatie next to the organisation's own kenmerk.
+	 */
+	public function saveRecordId(int $fileId, FieldValue $value): void;
+
+	/**
+	 * The stored record ID of a file, or null when it has none.
+	 */
+	public function loadRecordId(int $fileId): ?FieldValue;
 }

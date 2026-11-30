@@ -11,9 +11,11 @@ namespace OCA\ArchiefMeta\Tests\Unit\Controller;
 
 use DateTimeImmutable;
 use OCA\ArchiefMeta\Controller\MetadataController;
+use OCA\ArchiefMeta\Db\RecordLink;
 use OCA\ArchiefMeta\Model\Field;
 use OCA\ArchiefMeta\Model\FieldValue;
 use OCA\ArchiefMeta\Model\Source;
+use OCA\ArchiefMeta\Service\RecordIdService;
 use OCA\ArchiefMeta\Storage\IMetadataStore;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -29,7 +31,7 @@ use ReflectionClass;
 use ReflectionMethod;
 
 class MetadataControllerTest extends TestCase {
-	private function controller(?File $visible, IMetadataStore $store, bool $loggedIn = true): MetadataController {
+	private function controller(?File $visible, IMetadataStore $store, bool $loggedIn = true, ?RecordIdService $recordIds = null): MetadataController {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('bob');
 		$session = $this->createMock(IUserSession::class);
@@ -43,7 +45,7 @@ class MetadataControllerTest extends TestCase {
 		$l = $this->createMock(IL10N::class);
 		$l->method('t')->willReturnArgument(0);
 
-		return new MetadataController('archiefmeta', $this->createMock(IRequest::class), $session, $root, $store, $l);
+		return new MetadataController('archiefmeta', $this->createMock(IRequest::class), $session, $root, $store, $recordIds ?? $this->createMock(RecordIdService::class), $l);
 	}
 
 	public function testReturnsEveryFieldWithSourceForAnAccessibleFile(): void {
@@ -69,6 +71,37 @@ class MetadataControllerTest extends TestCase {
 			'sourceLabel' => 'Storage layer (S3 Object Lock)',
 			'storageLayer' => true,
 		], $data['fields'][1]['value']);
+	}
+
+	public function testRecordIdIsAnExtraIdentificatieThatReplacesTheFileIdFallback(): void {
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(42);
+		$at = new DateTimeImmutable('2026-11-30T10:00:00+00:00');
+		$store = $this->createMock(IMetadataStore::class);
+		$store->method('load')->willReturnOnConsecutiveCalls(
+			[new FieldValue(Field::Identificatie, ['42'], Source::NextcloudFileId, $at)],
+			[],
+			[new FieldValue(Field::Identificatie, ['ZK-2026-0042'], Source::S3ObjectMetadata, $at)],
+		);
+		$link = new RecordLink();
+		$link->setRecordId('019ad3f2-6a1b-7c3d-8e4f-00000000000a');
+		$recordIds = $this->createMock(RecordIdService::class);
+		$recordIds->method('forFile')->with(42)->willReturn($link);
+		$recordIds->method('toFieldValue')->with($link)->willReturn(new FieldValue(Field::Identificatie, ['019ad3f2-6a1b-7c3d-8e4f-00000000000a'], Source::RecordId, $at, ['carrier' => 's3-object-tag']));
+		$controller = $this->controller($file, $store, true, $recordIds);
+
+		$fields = $controller->show(42)->getData()['fields'];
+		$this->assertSame(['classificatie', 'bewaartermijn', 'waardering', 'informatiecategorie', 'zorgdrager', 'identificatie-record-id'], array_column($fields, 'key'));
+		$this->assertSame('identificatie', $fields[5]['field']);
+		$this->assertSame('archiefmeta-record-id', $fields[5]['value']['source']);
+		$this->assertSame('Record ID issued by this Nextcloud', $fields[5]['value']['sourceLabel']);
+
+		$fields = $controller->show(42)->getData()['fields'];
+		$this->assertSame('identificatie-record-id', $fields[5]['key']);
+
+		$fields = $controller->show(42)->getData()['fields'];
+		$this->assertSame(['ZK-2026-0042'], $fields[5]['value']['values']);
+		$this->assertSame('identificatie-record-id', $fields[6]['key']);
 	}
 
 	public function testFileTheUserCannotSeeIsNotFound(): void {

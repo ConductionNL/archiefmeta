@@ -23,6 +23,7 @@ The documentation site is [archiefmeta.conduction.nl](https://archiefmeta.conduc
 - Shows six fields named after their MDTO element: `classificatie`, `bewaartermijn`, `waardering`, `informatiecategorie` (the selectielijst category), `zorgdrager` (one or more) and `identificatie`.
 - Shows for every value its source ("bron") and when it was read.
 - Reads the values again when a file is written, copied or moved, and on `occ archiefmeta:refresh`.
+- Gives every file a durable record ID (a UUID) that survives renames, moves and new versions. On S3 it travels with the object as a tag, so the record is found again when Nextcloud gives the same object a new file ID. See [Durable record ID](docs/record-id.md).
 - Refuses every edit. WebDAV PROPPATCH on `nc:metadata-archiefmeta-*` fails for every user, owners included. The app has no write endpoint.
 
 MDTO is the Dutch metadata standard for durable government information ("Metagegevens voor duurzaam toegankelijke overheidsinformatie").
@@ -118,6 +119,7 @@ Nextcloud core does not yet send version IDs when it deletes from a versioned bu
 ```text
 occ archiefmeta:refresh <path|fileid> [--recursive]   read the sources again
 occ archiefmeta:show <path|fileid> [--json]           print the stored values
+occ archiefmeta:resolve <record-id> [--json]          find the file that holds a record now
 occ archiefmeta:set <path|fileid> [--classificatie=..]... [--zorgdrager=..]...
                     [--bewaartermijn=2036-01-01] [--identificatie=..]
                     [--waardering=B|V|N] [--informatiecategorie=..]
@@ -133,7 +135,7 @@ A path is relative to the data root, such as `alice/files/Report.pdf`.
 ## Read only, and how it is enforced
 
 - Each key is registered with `IMetadataValueWrapper::EDIT_FORBIDDEN`. Core's WebDAV handler then refuses PROPPATCH for every user. Nextcloud 34 answers HTTP 500 with the message "you do not have enough rights to update 'archiefmeta-…' on this node". A 403 would be the better status; that is a core matter.
-- The app API has one route: `GET /ocs/v2.php/apps/archiefmeta/api/v1/files/{fileId}`. It answers 404 for a file the user cannot access. POST, PUT, PATCH and DELETE answer 405.
+- The app API has two routes, both GET: `/ocs/v2.php/apps/archiefmeta/api/v1/files/{fileId}` and `/ocs/v2.php/apps/archiefmeta/api/v1/records/{recordId}`. Both answer 404 for a file the user cannot access. POST, PUT, PATCH and DELETE answer 405.
 - Only the storage layer and `occ` change values. Both need access users do not have.
 
 ## Tests
@@ -147,11 +149,13 @@ tests/Integration/live-test.sh   # against a running instance, see below
 
 `tests/Integration/live-test.sh` runs against a live Nextcloud with S3 primary storage and an S3 external mount. It uploads files, sets tags and metadata with the MinIO client, refreshes, and tries to change values through PROPPATCH and the API. Requests, status codes and bodies go to `build/integration/evidence.md`. Its defaults match Conduction's test environment; override them with environment variables (see the top of the script). Credentials have no default: set `ADMIN_PASS`, `TEST_PASS`, `S3_KEY` and `S3_SECRET`.
 
+`tests/Integration/record-id-live.sh` proves the durable record ID live: upload, rename, move, new version, copy, a refused folder delete that changes the file IDs (scenario G), and access control on resolve. `tests/Integration/record-id-screenshot.cjs` takes the sidebar screenshots. See [the run of 30 November 2026](docs/evidence/record-id-live.md).
+
 [The demo script](https://archiefmeta.conduction.nl/guide/demo/) ([source](docs/guide/demo.md)) walks through the app for a live audience.
 
 ## Limitations
 
-- **Identity is not durable yet.** Without an identifier from the storage layer, `identificatie` shows the Nextcloud file ID with the instance ID. The tab says so. The file ID is unique within one instance only. Durable identity is under discussion with Nextcloud ([nextcloud/server#66499](https://github.com/nextcloud/server/issues/66499)).
+- **The record ID is an app's proof of concept.** Nextcloud core does not know it, and on storage other than S3 it does not travel with the object. Durable identity is under discussion with Nextcloud ([nextcloud/server#66499](https://github.com/nextcloud/server/issues/66499)). See the limits in [Durable record ID](docs/record-id.md).
 - **Values are a snapshot.** The app reads the storage layer on write, copy, move and `occ` refresh. A tag changed later in S3 shows after the next refresh. The read time in the tab tells you how old a value is.
 - **S3 only.** Other storage layers need their own source class. A register as source fits the same interface.
 - **Schema API switch planned.** The storage class moves to the Nextcloud 36 schema API once it is released. See [Architecture](https://archiefmeta.conduction.nl/architecture/).

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\ArchiefMeta\Listener;
 
 use OCA\ArchiefMeta\Service\MetadataRefresher;
+use OCA\ArchiefMeta\Service\RecordIdService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\Files\Events\Node\NodeCopiedEvent;
@@ -20,25 +21,33 @@ use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
- * Re-reads archival metadata when a file is written, copied or moved.
+ * Keeps the record ID on the file and re-reads its archival metadata when a file
+ * is written, copied or moved.
  *
- * A move can change the S3 object behind a file on an external mount, so the
- * target is read again. Failures are logged and never block the file operation.
+ * A write creates a new object version without tags, so the record ID is put on it
+ * again. A copy is a new record and gets a new ID. A move can change the S3 object
+ * behind a file on an external mount, so the target is tagged and read again.
+ * Failures are logged and never block the file operation.
  *
  * @template-implements IEventListener<Event>
  */
 class RefreshOnWrite implements IEventListener {
 	public function __construct(
 		private MetadataRefresher $refresher,
+		private RecordIdService $recordIds,
 		private LoggerInterface $logger,
 	) {
 	}
 
 	#[\Override]
 	public function handle(Event $event): void {
+		$source = null;
 		if ($event instanceof NodeWrittenEvent) {
 			$node = $event->getNode();
-		} elseif ($event instanceof NodeCopiedEvent || $event instanceof NodeRenamedEvent) {
+		} elseif ($event instanceof NodeCopiedEvent) {
+			$node = $event->getTarget();
+			$source = $event->getSource();
+		} elseif ($event instanceof NodeRenamedEvent) {
 			$node = $event->getTarget();
 		} else {
 			return;
@@ -48,10 +57,18 @@ class RefreshOnWrite implements IEventListener {
 			return;
 		}
 
+		$this->run('record ID', fn () => $this->recordIds->ensure($node, $source));
+		$this->run('refresh', fn () => $this->refresher->refresh($node));
+	}
+
+	/**
+	 * @param callable(): mixed $step
+	 */
+	private function run(string $name, callable $step): void {
 		try {
-			$this->refresher->refresh($node);
+			$step();
 		} catch (Throwable $e) {
-			$this->logger->warning('archiefmeta: refresh after file change failed', ['exception' => $e]);
+			$this->logger->warning('archiefmeta: {step} after file change failed', ['step' => $name, 'exception' => $e]);
 		}
 	}
 }

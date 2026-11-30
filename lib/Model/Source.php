@@ -20,6 +20,7 @@ enum Source: string {
 	case S3ObjectTags = 's3-object-tags';
 	case Administrator = 'administrator';
 	case NextcloudFileId = 'nextcloud-fileid';
+	case RecordId = 'archiefmeta-record-id';
 
 	public function label(IL10N $l): string {
 		return match ($this) {
@@ -28,6 +29,7 @@ enum Source: string {
 			self::S3ObjectTags => $l->t('Storage layer (S3 object tags)'),
 			self::Administrator => $l->t('Administrator'),
 			self::NextcloudFileId => $l->t('Nextcloud file ID (not durable)'),
+			self::RecordId => $l->t('Record ID issued by this Nextcloud'),
 		};
 	}
 

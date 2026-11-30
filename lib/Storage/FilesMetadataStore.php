@@ -26,6 +26,7 @@ use OCP\FilesMetadata\Model\IMetadataValueWrapper;
  */
 class FilesMetadataStore implements IMetadataStore {
 	public const KEY_PREFIX = 'archiefmeta-';
+	public const KEY_RECORD_ID = 'archiefmeta-record-id';
 
 	public function __construct(
 		private IFilesMetadataManager $manager,
@@ -46,6 +47,7 @@ class FilesMetadataStore implements IMetadataStore {
 				IMetadataValueWrapper::EDIT_FORBIDDEN,
 			);
 		}
+		$this->manager->initMetadata(self::KEY_RECORD_ID, IMetadataValueWrapper::TYPE_ARRAY, false, IMetadataValueWrapper::EDIT_FORBIDDEN);
 	}
 
 	#[\Override]
@@ -92,5 +94,26 @@ class FilesMetadataStore implements IMetadataStore {
 			}
 		}
 		return $values;
+	}
+
+	#[\Override]
+	public function saveRecordId(int $fileId, FieldValue $value): void {
+		$metadata = $this->manager->getMetadata($fileId, true);
+		$metadata->setArray(self::KEY_RECORD_ID, $value->toArray());
+		$metadata->setEditPermission(self::KEY_RECORD_ID, IMetadataValueWrapper::EDIT_FORBIDDEN);
+		$this->manager->saveMetadata($metadata);
+	}
+
+	#[\Override]
+	public function loadRecordId(int $fileId): ?FieldValue {
+		try {
+			$metadata = $this->manager->getMetadata($fileId);
+			if (!$metadata->hasKey(self::KEY_RECORD_ID)) {
+				return null;
+			}
+			return FieldValue::fromArray(Field::Identificatie, $metadata->getArray(self::KEY_RECORD_ID));
+		} catch (FilesMetadataNotFoundException|FilesMetadataTypeException) {
+			return null;
+		}
 	}
 }

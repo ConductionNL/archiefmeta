@@ -89,6 +89,23 @@ class S3ObjectLocatorTest extends TestCase {
 		$this->assertSame($client, $location->client);
 		$this->assertSame('primary', $location->bucket);
 		$this->assertSame('urn:oid:42', $location->key);
+		$this->assertTrue($location->keyFollowsFileId);
+	}
+
+	public function testLocateInWorksWithoutANode(): void {
+		$client = $this->createMock(S3ClientInterface::class);
+		$locator = new S3ObjectLocator();
+
+		$external = $locator->locateIn(new FakeExternalS3Storage($client, 'external'), 'folderG/g1.txt', 107);
+		$primary = $locator->locateIn(new FakeObjectStoreStorage(new FakeS3Connection($client, 'primary')), 'files/g1.txt', 107);
+
+		$this->assertNotNull($external);
+		$this->assertSame('folderG/g1.txt', $external->key);
+		$this->assertFalse($external->keyFollowsFileId);
+		$this->assertNotNull($primary);
+		$this->assertSame('urn:oid:107', $primary->key);
+		$this->assertNull($locator->locateIn(null, 'a.txt', 1));
+		$this->assertNull($locator->locateIn(new FakeExternalS3Storage($client, 'external'), '', 1));
 	}
 
 	public function testExternalMountUsesPathThroughJails(): void {

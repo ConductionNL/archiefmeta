@@ -11,6 +11,7 @@ namespace OCA\ArchiefMeta\Command;
 
 use OCA\ArchiefMeta\Service\MetadataRefresher;
 use OCA\ArchiefMeta\Service\NodeResolver;
+use OCA\ArchiefMeta\Service\RecordIdService;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\Node;
@@ -28,6 +29,7 @@ class Refresh extends Command {
 	public function __construct(
 		private NodeResolver $resolver,
 		private MetadataRefresher $refresher,
+		private RecordIdService $recordIds,
 	) {
 		parent::__construct();
 	}
@@ -35,7 +37,7 @@ class Refresh extends Command {
 	#[\Override]
 	protected function configure(): void {
 		$this->setName('archiefmeta:refresh')
-			->setDescription('Read the archival metadata of a file again from its sources')
+			->setDescription('Read the archival metadata of a file again from its sources, and give it a record ID when it has none')
 			->addArgument('target', InputArgument::REQUIRED, 'File ID, or path such as alice/files/Report.pdf')
 			->addOption('recursive', 'r', InputOption::VALUE_NONE, 'Refresh every file below a folder');
 	}
@@ -56,9 +58,17 @@ class Refresh extends Command {
 
 		$count = 0;
 		foreach ($this->files($node) as $file) {
+			$record = $this->recordIds->ensure($file);
 			$values = $this->refresher->refresh($file);
 			$sources = array_unique(array_map(static fn ($value): string => $value->source->value, $values));
-			$output->writeln(sprintf('%d %s: %d field(s) from %s', $file->getId(), $file->getPath(), count($values), $sources === [] ? 'no source' : implode(', ', $sources)));
+			$output->writeln(sprintf(
+				'%d %s: %d field(s) from %s; record ID %s',
+				$file->getId(),
+				$file->getPath(),
+				count($values),
+				$sources === [] ? 'no source' : implode(', ', $sources),
+				$record === null ? 'none' : $record->getRecordId() . ' (' . $record->getCarrier() . ', tag ' . $record->getTagState() . ')',
+			));
 			$count++;
 		}
 		$output->writeln(sprintf('Refreshed %d file(s).', $count));

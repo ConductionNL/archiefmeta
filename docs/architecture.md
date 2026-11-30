@@ -95,8 +95,12 @@ Two points from this app are worth raising on #66355:
 
 `src/sidebar.js` registers the tab with `registerSidebarTab()` from `@nextcloud/files` 4. That is the sidebar API of Nextcloud 33 and later. The tab is a Vue 3 custom element, `archiefmeta-sidebar-tab`, loaded on first use. It reads `GET /ocs/v2.php/apps/archiefmeta/api/v1/files/{fileId}` and renders a description list. Every value has a text label for its source and read time, so no meaning depends on colour.
 
+## Record ID
+
+`RecordIdService` gives every file a durable record ID and keeps it pointing at the current file. The same write, copy and move events call it before the refresher. Two file cache listeners re-link a record when an S3 object comes back under a new file ID. See [Durable record ID](./record-id.md).
+
 ## Security
 
-- The only route is a GET. It checks access through the user's own folder (`getUserFolder($uid)->getFirstNodeById()`) before reading anything. A file the user cannot reach answers 404.
+- Both routes are GET. They check access through the user's own folder (`getUserFolder($uid)->getFirstNodeById()`) before returning anything. A file the user cannot reach answers 404, the same as an unknown record ID.
 - No source accepts input from a user. Values come from the storage layer or from `occ`.
 - The S3 client is the one Nextcloud already uses for that storage, with the same credentials. The app adds no credentials of its own.

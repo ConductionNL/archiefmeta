@@ -12,17 +12,21 @@ namespace OCA\ArchiefMeta\Tests\Unit\Command;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use OCA\ArchiefMeta\Command\Refresh;
+use OCA\ArchiefMeta\Command\Resolve;
 use OCA\ArchiefMeta\Command\SetValues;
 use OCA\ArchiefMeta\Command\Show;
+use OCA\ArchiefMeta\Db\RecordLink;
 use OCA\ArchiefMeta\Model\Field;
 use OCA\ArchiefMeta\Model\FieldValue;
 use OCA\ArchiefMeta\Model\Source;
 use OCA\ArchiefMeta\Service\ManualValueService;
 use OCA\ArchiefMeta\Service\MetadataRefresher;
 use OCA\ArchiefMeta\Service\NodeResolver;
+use OCA\ArchiefMeta\Service\RecordIdService;
 use OCA\ArchiefMeta\Storage\IMetadataStore;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
@@ -58,7 +62,7 @@ class CommandsTest extends TestCase {
 			$this->value(Field::Identificatie, '42', Source::NextcloudFileId),
 		]);
 
-		$tester = new CommandTester(new Refresh($this->resolver($file), $refresher));
+		$tester = new CommandTester(new Refresh($this->resolver($file), $refresher, $this->createMock(RecordIdService::class)));
 		$this->assertSame(Command::SUCCESS, $tester->execute(['target' => '42']));
 		$this->assertStringContainsString('42 /alice/files/a.pdf: 2 field(s) from s3-object-lock, nextcloud-fileid', $tester->getDisplay());
 		$this->assertStringContainsString('Refreshed 1 file(s).', $tester->getDisplay());
@@ -71,7 +75,7 @@ class CommandsTest extends TestCase {
 		$refresher = $this->createMock(MetadataRefresher::class);
 		$refresher->expects($this->once())->method('refresh')->with($child)->willReturn([]);
 
-		$command = new Refresh($this->resolver($folder), $refresher);
+		$command = new Refresh($this->resolver($folder), $refresher, $this->createMock(RecordIdService::class));
 		$tester = new CommandTester($command);
 		$this->assertSame(Command::FAILURE, $tester->execute(['target' => 'alice/files/dir']));
 
@@ -81,7 +85,7 @@ class CommandsTest extends TestCase {
 	}
 
 	public function testRefreshUnknownTarget(): void {
-		$tester = new CommandTester(new Refresh($this->resolver(new NotFoundException('No file with ID 9')), $this->createMock(MetadataRefresher::class)));
+		$tester = new CommandTester(new Refresh($this->resolver(new NotFoundException('No file with ID 9')), $this->createMock(MetadataRefresher::class), $this->createMock(RecordIdService::class)));
 		$this->assertSame(Command::FAILURE, $tester->execute(['target' => '9']));
 		$this->assertStringContainsString('No file with ID 9', $tester->getDisplay());
 	}
@@ -163,5 +167,78 @@ class CommandsTest extends TestCase {
 		$tester = new CommandTester(new Show($this->resolver($this->file(42)), $this->createMock(IMetadataStore::class)));
 		$tester->execute(['target' => '42']);
 		$this->assertStringContainsString('No archival metadata stored', $tester->getDisplay());
+	}
+
+	public function testRefreshAssignsARecordId(): void {
+		$file = $this->file(42);
+		$link = new RecordLink();
+		$link->setRecordId('019ad3f2-6a1b-7c3d-8e4f-00000000000a');
+		$link->setCarrier('s3-object-tag');
+		$link->setTagState('ok');
+		$recordIds = $this->createMock(RecordIdService::class);
+		$recordIds->expects($this->once())->method('ensure')->with($file)->willReturn($link);
+		$refresher = $this->createMock(MetadataRefresher::class);
+		$refresher->method('refresh')->willReturn([]);
+
+		$tester = new CommandTester(new Refresh($this->resolver($file), $refresher, $recordIds));
+		$tester->execute(['target' => '42']);
+
+		$this->assertStringContainsString('record ID 019ad3f2-6a1b-7c3d-8e4f-00000000000a (s3-object-tag, tag ok)', $tester->getDisplay());
+	}
+
+	public function testShowIncludesTheRecordId(): void {
+		$store = $this->createMock(IMetadataStore::class);
+		$store->method('load')->willReturn([]);
+		$store->method('loadRecordId')->with(42)->willReturn(new FieldValue(Field::Identificatie, ['019ad3f2-6a1b-7c3d-8e4f-00000000000a'], Source::RecordId, new DateTimeImmutable('2026-11-30T10:00:00+00:00')));
+
+		$tester = new CommandTester(new Show($this->resolver($this->file(42)), $store));
+		$tester->execute(['target' => '42', '--json' => true]);
+
+		$json = json_decode($tester->getDisplay(), true);
+		$this->assertSame(['019ad3f2-6a1b-7c3d-8e4f-00000000000a'], $json['fields']['identificatie-record-id']['values']);
+	}
+
+	private function resolveCommand(?RecordLink $link, ?File $node = null): CommandTester {
+		$recordIds = $this->createMock(RecordIdService::class);
+		$recordIds->method('resolve')->willReturn($link);
+		$root = $this->createMock(IRootFolder::class);
+		$root->method('getFirstNodeById')->willReturn($node);
+		return new CommandTester(new Resolve($recordIds, $root));
+	}
+
+	public function testResolvePrintsTheCurrentFile(): void {
+		$link = new RecordLink();
+		$link->setRecordId('019ad3f2-6a1b-7c3d-8e4f-00000000000a');
+		$link->setFileId(111);
+		$link->setState('linked');
+		$link->setPath('folderG/g1.txt');
+		$link->setRelinkedFrom(107);
+		$link->setRelinkedAt(1796040000);
+
+		$tester = $this->resolveCommand($link, $this->file(111, '/recordtest/files/ext-partial/folderG/g1.txt'));
+		$this->assertSame(Command::SUCCESS, $tester->execute(['record-id' => '019ad3f2-6a1b-7c3d-8e4f-00000000000a']));
+		$this->assertStringContainsString('/recordtest/files/ext-partial/folderG/g1.txt', $tester->getDisplay());
+		$this->assertStringContainsString('relinkedFrom: 107', $tester->getDisplay());
+
+		$tester = $this->resolveCommand($link, $this->file(111, '/recordtest/files/ext-partial/folderG/g1.txt'));
+		$tester->execute(['record-id' => '019ad3f2-6a1b-7c3d-8e4f-00000000000a', '--json' => true]);
+		$json = json_decode($tester->getDisplay(), true);
+		$this->assertSame(111, $json['fileId']);
+		$this->assertSame('folderG/g1.txt', $json['internalPath']);
+	}
+
+	public function testResolveFailsForUnknownMissingAndInvalidIds(): void {
+		$missing = new RecordLink();
+		$missing->setRecordId('019ad3f2-6a1b-7c3d-8e4f-00000000000a');
+		$missing->setFileId(107);
+		$missing->setState('missing');
+
+		$this->assertSame(Command::FAILURE, $this->resolveCommand(null)->execute(['record-id' => '019ad3f2-6a1b-7c3d-8e4f-00000000000b']));
+		$tester = $this->resolveCommand($missing);
+		$this->assertSame(Command::FAILURE, $tester->execute(['record-id' => '019ad3f2-6a1b-7c3d-8e4f-00000000000a', '--json' => true]));
+		$this->assertNull(json_decode($tester->getDisplay(), true)['fileId']);
+		$tester = $this->resolveCommand(null);
+		$this->assertSame(Command::FAILURE, $tester->execute(['record-id' => '42']));
+		$this->assertStringContainsString('Not a record ID', $tester->getDisplay());
 	}
 }

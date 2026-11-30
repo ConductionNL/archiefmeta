@@ -11,6 +11,7 @@ namespace OCA\ArchiefMeta\AppInfo;
 
 use OCA\ArchiefMeta\Listener\LoadSidebarScript;
 use OCA\ArchiefMeta\Listener\RefreshOnWrite;
+use OCA\ArchiefMeta\Listener\RelinkOnCacheChange;
 use OCA\ArchiefMeta\Service\MetadataRefresher;
 use OCA\ArchiefMeta\Source\AdministratorSource;
 use OCA\ArchiefMeta\Source\FileIdSource;
@@ -23,6 +24,8 @@ use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Files\Cache\CacheEntryInsertedEvent;
+use OCP\Files\Cache\CacheEntryRemovedEvent;
 use OCP\Files\Events\Node\NodeCopiedEvent;
 use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Events\Node\NodeWrittenEvent;
@@ -58,6 +61,8 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(NodeWrittenEvent::class, RefreshOnWrite::class);
 		$context->registerEventListener(NodeCopiedEvent::class, RefreshOnWrite::class);
 		$context->registerEventListener(NodeRenamedEvent::class, RefreshOnWrite::class);
+		$context->registerEventListener(CacheEntryInsertedEvent::class, RelinkOnCacheChange::class);
+		$context->registerEventListener(CacheEntryRemovedEvent::class, RelinkOnCacheChange::class);
 		$context->registerEventListener(LoadAdditionalScriptsEvent::class, LoadSidebarScript::class);
 	}
 
