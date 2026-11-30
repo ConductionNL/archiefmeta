@@ -80,6 +80,7 @@ class MetadataControllerTest extends TestCase {
 		$store = $this->createMock(IMetadataStore::class);
 		$store->method('load')->willReturnOnConsecutiveCalls(
 			[new FieldValue(Field::Identificatie, ['42'], Source::NextcloudFileId, $at)],
+			[],
 			[new FieldValue(Field::Identificatie, ['ZK-2026-0042'], Source::S3ObjectMetadata, $at)],
 		);
 		$link = new RecordLink();
@@ -94,6 +95,9 @@ class MetadataControllerTest extends TestCase {
 		$this->assertSame('identificatie', $fields[5]['field']);
 		$this->assertSame('archiefmeta-record-id', $fields[5]['value']['source']);
 		$this->assertSame('Record ID issued by this Nextcloud', $fields[5]['value']['sourceLabel']);
+
+		$fields = $controller->show(42)->getData()['fields'];
+		$this->assertSame('identificatie-record-id', $fields[5]['key']);
 
 		$fields = $controller->show(42)->getData()['fields'];
 		$this->assertSame(['ZK-2026-0042'], $fields[5]['value']['values']);

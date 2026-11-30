@@ -48,7 +48,7 @@ class MetadataController extends OCSController {
 	 *
 	 * 200: metadata returned; fields without a value have "value": null. A file with a
 	 *      record ID has a second identificatie item with key "identificatie-record-id",
-	 *      which replaces the file ID fallback
+	 *      which replaces the file ID fallback or an empty identificatie
 	 * 404: the file does not exist or the user cannot access it
 	 */
 	#[NoAdminRequired]
@@ -66,7 +66,8 @@ class MetadataController extends OCSController {
 		}
 
 		$record = $this->recordIds->forFile($node->getId());
-		$replacesFileId = $record !== null && ($stored[Field::Identificatie->value] ?? null)?->source === Source::NextcloudFileId;
+		$primary = $stored[Field::Identificatie->value] ?? null;
+		$replacesFileId = $record !== null && ($primary === null || $primary->source === Source::NextcloudFileId);
 
 		$fields = [];
 		foreach (Field::cases() as $field) {
