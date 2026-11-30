@@ -27,29 +27,41 @@ class S3ObjectLocator {
 		if (!$node instanceof File) {
 			return null;
 		}
-
 		try {
-			$storage = $node->getStorage();
-			$path = $node->getInternalPath();
+			return $this->locateIn($node->getStorage(), $node->getInternalPath(), $node->getId());
+		} catch (Throwable) {
+			return null;
+		}
+	}
+
+	/**
+	 * Finds the S3 object of a file given by its storage, internal path and file ID,
+	 * for callers that have no node, such as file cache listeners.
+	 */
+	public function locateIn(mixed $storage, string $path, int $fileId): ?S3ObjectLocation {
+		try {
 			while (is_object($storage) && method_exists($storage, 'getWrapperStorage')) {
 				if (method_exists($storage, 'getUnjailedPath')) {
 					$path = (string)$storage->getUnjailedPath($path);
 				}
 				$storage = $storage->getWrapperStorage();
 			}
+			if (!is_object($storage)) {
+				return null;
+			}
 
-			if (is_object($storage) && method_exists($storage, 'getObjectStore') && method_exists($storage, 'getURN')) {
+			if (method_exists($storage, 'getObjectStore') && method_exists($storage, 'getURN')) {
 				$objectStore = $storage->getObjectStore();
 				$client = $this->clientOf($objectStore);
 				if ($client === null) {
 					return null;
 				}
-				return new S3ObjectLocation($client, (string)$objectStore->getBucket(), (string)$storage->getURN($node->getId()));
+				return new S3ObjectLocation($client, (string)$objectStore->getBucket(), (string)$storage->getURN($fileId), true);
 			}
 
 			$client = $this->clientOf($storage);
 			$key = trim($path, '/');
-			if ($client === null || $key === '') {
+			if ($client === null || $key === '' || !method_exists($storage, 'getBucket')) {
 				return null;
 			}
 			return new S3ObjectLocation($client, (string)$storage->getBucket(), $key);

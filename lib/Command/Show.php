@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\ArchiefMeta\Command;
 
+use OCA\ArchiefMeta\Model\Source;
 use OCA\ArchiefMeta\Service\NodeResolver;
 use OCA\ArchiefMeta\Storage\IMetadataStore;
 use OCP\Files\NotFoundException;
@@ -48,10 +49,14 @@ class Show extends Command {
 		}
 
 		$values = $this->store->load($node->getId());
+		$recordId = $this->store->loadRecordId($node->getId());
+		if ($recordId !== null) {
+			$values[] = $recordId;
+		}
 		if ($input->getOption('json')) {
 			$data = [];
 			foreach ($values as $value) {
-				$data[$value->field->value] = $value->toArray();
+				$data[$value->source === Source::RecordId ? 'identificatie-record-id' : $value->field->value] = $value->toArray();
 			}
 			$output->writeln(json_encode(['fileId' => $node->getId(), 'fields' => (object)$data], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 			return self::SUCCESS;

@@ -34,6 +34,14 @@ OC.L10N.register(
         "Storage layer (S3 object tags)": "Opslaglaag (S3-objecttags)",
         "Appraisal": "Waardering",
         "Selection list category": "Informatiecategorie",
-        "List: {list}": "Lijst: {list}"
+        "List: {list}": "Lijst: {list}",
+        "Record ID": "Record-ID",
+        "Record ID issued by this Nextcloud": "Record-ID uitgegeven door deze Nextcloud",
+        "Travels with the object as an S3 object tag": "Reist mee met het object als S3-objecttag",
+        "The storage tag could not be written yet. Nextcloud keeps the record ID and tries again on the next change.": "De tag in de opslag kon nog niet worden geschreven. Nextcloud bewaart het record-ID en probeert het opnieuw bij de volgende wijziging.",
+        "Kept in Nextcloud only. This storage cannot carry it with the object.": "Alleen in Nextcloud bewaard. Deze opslag kan het niet met het object meedragen.",
+        "Copy of record {record}": "Kopie van record {record}",
+        "Found again after the file ID changed (was {fileId})": "Teruggevonden nadat het bestands-ID veranderde (was {fileId})",
+        "Record not found": "Record niet gevonden"
     },
 "nplurals=2; plural=(n != 1);");

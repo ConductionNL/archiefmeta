@@ -10,6 +10,9 @@ declare(strict_types=1);
 namespace OCA\ArchiefMeta\Controller;
 
 use OCA\ArchiefMeta\Model\Field;
+use OCA\ArchiefMeta\Model\FieldValue;
+use OCA\ArchiefMeta\Model\Source;
+use OCA\ArchiefMeta\Service\RecordIdService;
 use OCA\ArchiefMeta\Storage\IMetadataStore;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -31,6 +34,7 @@ class MetadataController extends OCSController {
 		private IUserSession $userSession,
 		private IRootFolder $rootFolder,
 		private IMetadataStore $store,
+		private RecordIdService $recordIds,
 		private IL10N $l,
 	) {
 		parent::__construct($appName, $request);
@@ -42,7 +46,9 @@ class MetadataController extends OCSController {
 	 * @param int $fileId the Nextcloud file ID
 	 * @return DataResponse<Http::STATUS_OK, array{fileId: int, fields: list<array<string, mixed>>}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
-	 * 200: metadata returned; fields without a value have "value": null
+	 * 200: metadata returned; fields without a value have "value": null. A file with a
+	 *      record ID has a second identificatie item with key "identificatie-record-id",
+	 *      which replaces the file ID fallback
 	 * 404: the file does not exist or the user cannot access it
 	 */
 	#[NoAdminRequired]
@@ -59,19 +65,34 @@ class MetadataController extends OCSController {
 			$stored[$value->field->value] = $value;
 		}
 
+		$record = $this->recordIds->forFile($node->getId());
+		$replacesFileId = $record !== null && ($stored[Field::Identificatie->value] ?? null)?->source === Source::NextcloudFileId;
+
 		$fields = [];
 		foreach (Field::cases() as $field) {
-			$value = $stored[$field->value] ?? null;
-			$fields[] = [
-				'field' => $field->value,
-				'multiple' => $field->isMultiple(),
-				'value' => $value === null ? null : $value->toArray() + [
-					'sourceLabel' => $value->source->label($this->l),
-					'storageLayer' => $value->source->isStorageLayer(),
-				],
-			];
+			if (!($field === Field::Identificatie && $replacesFileId)) {
+				$fields[] = $this->item($field->value, $field, $stored[$field->value] ?? null);
+			}
+			if ($field === Field::Identificatie && $record !== null) {
+				$fields[] = $this->item('identificatie-record-id', $field, $this->recordIds->toFieldValue($record));
+			}
 		}
 
 		return new DataResponse(['fileId' => $node->getId(), 'fields' => $fields]);
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	private function item(string $key, Field $field, ?FieldValue $value): array {
+		return [
+			'key' => $key,
+			'field' => $field->value,
+			'multiple' => $field->isMultiple(),
+			'value' => $value === null ? null : $value->toArray() + [
+				'sourceLabel' => $value->source->label($this->l),
+				'storageLayer' => $value->source->isStorageLayer(),
+			],
+		];
 	}
 }

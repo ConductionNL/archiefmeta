@@ -13,7 +13,7 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { fieldLabel, formatDate, formatDetails, formatValue } from '../utils/format.js'
+import { formatDate, formatDetails, formatValue, itemLabel } from '../utils/format.js'
 
 const props = defineProps({
 	/** The file shown in the sidebar (INode from @nextcloud/files). */
@@ -92,9 +92,9 @@ watch([fileId, () => props.active], load, { immediate: true })
 			</NcNoteCard>
 
 			<dl class="archiefmeta-tab__fields">
-				<div v-for="item in fields" :key="item.field" class="archiefmeta-tab__field">
+				<div v-for="item in fields" :key="item.key ?? item.field" class="archiefmeta-tab__field">
 					<dt class="archiefmeta-tab__label">
-						{{ fieldLabel(item.field) }}
+						{{ itemLabel(item) }}
 						<span class="archiefmeta-tab__element" lang="nl">MDTO: {{ item.field }}</span>
 					</dt>
 					<dd v-if="item.value === null" class="archiefmeta-tab__value archiefmeta-tab__value--empty">
@@ -106,7 +106,7 @@ watch([fileId, () => props.active], load, { immediate: true })
 								{{ formatValue(item.field, value, item.value.details) }}
 							</li>
 						</ul>
-						<span v-else class="archiefmeta-tab__single">{{ formatValue(item.field, item.value.values[0], item.value.details) }}</span>
+						<span v-else class="archiefmeta-tab__single" :class="{ 'archiefmeta-tab__single--code': item.value.source === 'archiefmeta-record-id' }">{{ formatValue(item.field, item.value.values[0], item.value.details) }}</span>
 
 						<p v-if="item.value.source === 'nextcloud-fileid'" class="archiefmeta-tab__warning">
 							{{ t('archiefmeta', 'This is the Nextcloud file ID. It is not a durable identifier yet.') }}
@@ -187,6 +187,11 @@ watch([fileId, () => props.active], load, { immediate: true })
 .archiefmeta-tab__list {
 	list-style: disc;
 	padding-inline-start: calc(var(--default-grid-baseline) * 5);
+}
+
+.archiefmeta-tab__single--code {
+	font-family: var(--font-face-monospace, monospace);
+	overflow-wrap: anywhere;
 }
 
 .archiefmeta-tab__warning {
