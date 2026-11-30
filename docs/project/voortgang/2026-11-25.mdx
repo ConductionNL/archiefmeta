@@ -1,0 +1,43 @@
+---
+title: 25 november t/m 8 december 2026 (lopend)
+sidebar_position: 4
+description: Voortgangsnotitie archiefwaardige opslag, 25 november t/m 8 december 2026. Lopend, stand 30 november.
+---
+
+<div lang="nl">
+
+# Voortgang 25 november t/m 8 december 2026
+
+*Begonnen op 30 november 2026.* Deze periode loopt nog.
+
+## Opgeleverd
+
+- [aanvullen: werk tussen 25 en 29 november, als dat er was]
+- 30 november 2026: de bouw van D2 en D5 gestart.
+- 30 november 2026: de testomgeving met Ceph RGW bleek verwijderd van de testmachine. Ze wordt opnieuw opgebouwd, nu met één script, zodat ze voortaan in minuten terug is. De testresultaten en de video staan veilig op deze site.
+
+## Gepland
+
+- **D2.** Twee kleine wijzigingen die een weigering van de opslag zichtbaar maken:
+  - in de app files_versions_s3 van Nextcloud: een geweigerde verwijdering van een vergrendelde versie geeft "niet toegestaan" met de reden, in plaats van een serverfout;
+  - in Nextcloud: bij het verwijderen van een map op S3 leest Nextcloud de weigering per object, zodat er geen succes wordt gemeld en de bestanden hun ID houden.
+
+  Beide gedemonstreerd op Ceph RGW. Ze staan los van de vraag waar bewaartermijnen worden bepaald.
+- **D5.** Een identificatie per record in archiefmeta. Ze blijft gelijk bij hernoemen, verplaatsen en een nieuwe versie, reist mee als tag op het object in de opslag, en is op te zoeken naar het huidige bestand. Ook als Nextcloud het bestand een nieuw ID geeft, zoals in scenario G.
+- Bugreports bij Nextcloud indienen: de valse 204 op S3, en bestands-ID's die veranderen bij een geweigerde verwijdering.
+- Keuze (a) bevestigen bij het stuurmoment met VNG.
+- Deadlines: D2 en D5 op 11 december 2026, D4 en D6 op 18 december 2026.
+
+## Risico's
+
+- De tijd tot 11 december is kort. D2 en D5 lopen daarom tegelijk.
+- Of de Archiefwet-functies van Nextcloud Governance zonder abonnement beschikbaar zijn, raakt keuze (d). Die vraag ligt bij VNG en Nextcloud en is nog niet besproken.
+- D4 vraagt schriftelijke afspraken met Nextcloud over beheer en onderhoud, en een planning richting februari. Die zijn er nog niet.
+- Op GitHub is het sinds 18 november stil rond PR 66355 en de issues 66498 en 66499.
+- De afstemming met de gemeente Ede. [aanvullen: stand]
+
+## Afspraken met Nextcloud
+
+Geen nieuwe afspraken in deze periode. [aanvullen: als dat wel zo is]
+
+</div>
