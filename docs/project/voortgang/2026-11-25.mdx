@@ -1,7 +1,7 @@
 ---
 title: 25 november t/m 8 december 2026 (lopend)
 sidebar_position: 4
-description: Voortgangsnotitie archiefwaardige opslag, 25 november t/m 8 december 2026. Lopend, stand 30 november.
+description: Voortgangsnotitie archiefwaardige opslag, 25 november t/m 8 december 2026. Lopend, stand 1 december.
 ---
 
 <div lang="nl">
@@ -15,6 +15,9 @@ description: Voortgangsnotitie archiefwaardige opslag, 25 november t/m 8 decembe
 - [aanvullen: werk tussen 25 en 29 november, als dat er was]
 - 30 november 2026: de bouw van D2 en D5 gestart.
 - 30 november 2026: de testomgeving met Ceph RGW bleek verwijderd van de testmachine. Ze wordt opnieuw opgebouwd, nu met één script, zodat ze voortaan in minuten terug is. De testresultaten en de video staan veilig op deze site.
+- 30 november 2026: D5 gebouwd: een identificatie per record in archiefmeta ([ConductionNL/archiefmeta#11](https://github.com/ConductionNL/archiefmeta/pull/11)). Ze blijft gelijk bij hernoemen, verplaatsen en een nieuwe versie, en reist mee als tag op het object in S3. In scenario G krijgen de bestanden nieuwe ID's; archiefmeta koppelt elk record nog in hetzelfde verzoek aan het nieuwe ID. Live 23 van 23 controles geslaagd, zie de [resultaten](../../evidence/record-id-live.md).
+- 30 november 2026: voor D2 twee wijzigingen gebouwd en getest met unittests: een geweigerde verwijdering van een versie geeft "niet toegestaan" met de reden, en bij het verwijderen van een map leest Nextcloud de weigering per object. De live controle volgt.
+- 30 november 2026: de testmachine liep vol, waardoor Docker uitviel. Opgevangen zonder verlies van werk.
 
 ## Gepland
 
