@@ -149,6 +149,8 @@ tests/Integration/live-test.sh   # against a running instance, see below
 
 `tests/Integration/live-test.sh` runs against a live Nextcloud with S3 primary storage and an S3 external mount. It uploads files, sets tags and metadata with the MinIO client, refreshes, and tries to change values through PROPPATCH and the API. Requests, status codes and bodies go to `build/integration/evidence.md`. Its defaults match Conduction's test environment; override them with environment variables (see the top of the script). Credentials have no default: set `ADMIN_PASS`, `TEST_PASS`, `S3_KEY` and `S3_SECRET`.
 
+`tests/Integration/record-id-live.sh` proves the durable record ID live: upload, rename, move, new version, copy, a refused folder delete that changes the file IDs (scenario G), and access control on resolve. `tests/Integration/record-id-screenshot.cjs` takes the sidebar screenshots. See [the run of 30 November 2026](docs/evidence/record-id-live.md).
+
 [The demo script](https://archiefmeta.conduction.nl/guide/demo/) ([source](docs/guide/demo.md)) walks through the app for a live audience.
 
 ## Limitations

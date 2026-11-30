@@ -89,7 +89,11 @@ Primary object storage is skipped by the first listener. Its object key is `urn:
 
 Resolving a record checks once more: if the stored file ID is gone, the app looks at the file now at the last known storage and path, and re-links when its object carries the record ID.
 
-The lookup table keeps `relinked_from` and `relinked_at`, and the sidebar shows "Found again after the file ID changed (was 107)".
+The lookup table keeps `relinked_from` and `relinked_at`, and the sidebar shows "Found again after the file ID changed (was 426)".
+
+![A file of scenario G after the refused folder delete: new file ID, same record ID](./screenshots/archiefmeta-record-id-scenario-g-en.png)
+
+The [live run](./evidence/record-id-live.md) shows every step with real outputs: upload, rename, move, new version, copy, scenario G and access control on resolve.
 
 Only the record ID is re-linked. Shares, system tags and comments on the old file ID stay lost; that is core's part. The other archival fields of the new file ID are read again on the next write or `occ archiefmeta:refresh`.
 
@@ -117,6 +121,8 @@ The endpoint looks the record up and then searches the file in the caller's own 
 Resolving may repair the lookup table (re-link or mark missing) before the access check. That writes nothing the caller can see.
 
 ## In the sidebar
+
+![The Archive tab with the organisation's kenmerk from the storage and the record ID with its own bron](./screenshots/archiefmeta-record-id-kenmerk-en.png)
 
 The Archive tab shows the record ID as an extra identificatie, labelled "Record ID", with its source, its bron and whether it travels with the object. When the storage has a kenmerk, both are shown. The former fallback, the Nextcloud file ID with the warning that it is not durable, is shown only for files without a record ID.
 
