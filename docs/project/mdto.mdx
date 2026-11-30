@@ -35,7 +35,8 @@ De app toont classificatie, bewaartermijn, zorgdrager en identificatie. Dat is h
 | `mdto-waardering`, met `-begripcode` en `-begripbegrippenlijst` | `waardering`, met `begripGegevens`: `begripLabel`, `begripCode` (optioneel), `begripBegrippenlijst` | precies 1 | Het label als waarde, code en begrippenlijst als details. De begrippenlijst Waarderingen van MDTO is gesloten: B (Blijvend te bewaren), V (Tijdelijk te bewaren), N (Nader te bepalen). Geeft de opslag alleen de code of het label, dan vult de app de rest aan. Een waardering uit een andere lijst toont de app zoals ze is opgegeven. |
 | `mdto-informatiecategorie`, met `-begripcode` en `-begripbegrippenlijst` | `informatiecategorie`, met `begripGegevens`: `begripLabel`, `begripCode` (optioneel), `begripBegrippenlijst`. De categorie uit een vastgestelde selectielijst of hotspotlijst waarop de bewaartermijn is gebaseerd. | 0 of 1 | Het label als waarde, code en selectielijst als details. Een element van het informatieobject, niet van de `bewaartermijn`. |
 | `mdto-zorgdrager` | Geen MDTO-element. Het dichtstbij komt `archiefvormer`: de organisatie die het object maakt of ontvangt. | (`archiefvormer`: 1 of meer) | Een of meer namen als tekst. Een benadering, geen gelijke. |
-| `mdto-identificatie` en `mdto-identificatie-systeem` | `identificatie`, met `identificatieKenmerk` en `identificatieBron` | 1 of meer | Eén kenmerk met optioneel het systeem dat het uitgaf. Zonder kenmerk uit de opslag toont de app het Nextcloud-`fileid`, met de melding dat dat nog niet duurzaam is. |
+| `mdto-identificatie` en `mdto-identificatie-systeem` | `identificatie`, met `identificatieKenmerk` en `identificatieBron` | 1 of meer | Eén kenmerk van de organisatie met optioneel het systeem dat het uitgaf. |
+| `archiefmeta-record-id` (tag) | Een tweede `identificatie`: het record-ID als `identificatieKenmerk`, met een eigen `identificatieBron` (standaard `Nextcloud archiefmeta (<instance-id>)`, in te stellen met `record_id_bron`) | 1 of meer | Een UUID die de app uitgeeft. Blijft gelijk bij hernoemen, verplaatsen en een nieuwe versie, en reist op S3 mee als tag. Zie [Durable record ID](../record-id.md). Alleen een bestand zonder record-ID toont nog het Nextcloud-`fileid`, met de melding dat dat niet duurzaam is. |
 
 ## Zorgdrager is een Archiefwet-term
 
@@ -48,7 +49,7 @@ De app toont classificatie, bewaartermijn, zorgdrager en identificatie. Dat is h
 - `begripBegrippenlijst`: verplicht in elk `begripGegevens` van MDTO. De app vult het aan voor een waardering uit de MDTO-lijst, maar niet voor een informatiecategorie zonder opgegeven selectielijst.
 - `beperkingGebruik`: verplicht in MDTO, de app kent het niet.
 - Een gestructureerde `bewaartermijn`: de app heeft één datum, MDTO kent een trigger, een startdatum, een looptijd en een einddatum.
-- Herhaalbare paren in `identificatie`: de app heeft één kenmerk met optioneel een bron, MDTO vraagt per identificatie zowel kenmerk als bron, en staat er meer toe.
+- Een bron bij het kenmerk van de organisatie: de app toont nu twee identificaties, het kenmerk uit de opslag en het record-ID met zijn bron. Het kenmerk heeft alleen een bron als de opslag `mdto-identificatie-systeem` meegeeft; MDTO vraagt die bij elke identificatie.
 - `archiefvormer` met `verwijzingGegevens`: de app heeft alleen een naam als tekst.
 
 Een MDTO-export valt buiten deze iteratie. De D1-analyse wijst haar toe aan een archief-app.
@@ -66,9 +67,10 @@ S3 kent twee plekken voor metagegevens bij een object. archiefmeta leest beide. 
 Daarom stellen we voor:
 
 - **Velden die kunnen wijzigen** in tags, of in het register: classificatie, waardering, informatiecategorie, zorgdrager.
-- **Velden die bij de inhoud horen** in objectmetadata: de identificatie die bij het schrijven ontstaat.
+- **Velden die bij de inhoud horen** in objectmetadata: het kenmerk dat al bij het schrijven bekend is, zoals een zaaknummer uit het zaaksysteem.
+- **Het record-ID** in een tag. De app geeft het pas uit nadat Nextcloud het object schreef. Een tag kan erbij zonder nieuwe versie; objectmetadata niet. Omdat elke nieuwe versie zonder tags begint, zet de app de tag na elke schrijfactie opnieuw. Zie [Durable record ID](../record-id.md).
 
-De grens van tien tags is snel bereikt. Waardering en informatiecategorie vragen elk een label, een code en een lijst. Het besluit in de demonstratie gebruikt daarmee acht tags, en een derde zorgdrager past er niet meer bij. Voor meer dan een paar velden hoort de bron het register te zijn (keuze b), met de opslag als handhaver van de bewaartermijn.
+De grens van tien tags is snel bereikt. Waardering en informatiecategorie vragen elk een label, een code en een lijst. Het besluit in de demonstratie gebruikt daarmee acht tags, het record-ID een negende, en een derde zorgdrager past er niet meer bij. Voor meer dan een paar velden hoort de bron het register te zijn (keuze b), met de opslag als handhaver van de bewaartermijn.
 
 Gezien in de tests en de demonstratie van 18 en 19 november 2026: een tag wijzigen veranderde niets aan versie of slot. Objectmetadata wijzigen schreef een nieuwe versie met een nieuw slot.
 

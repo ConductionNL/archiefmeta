@@ -7,6 +7,15 @@
 
 All notable changes to this app are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.2.0 - unreleased
+
+### Added
+
+- Durable record ID: every file gets a UUID version 7 that survives renames, moves and new versions. It is kept in a lookup table, stored as read-only file metadata and, on S3, carried with the object as the tag `archiefmeta-record-id`.
+- Re-linking: when the same S3 object shows up under a new file ID, as after a refused folder delete or a rescan, the record follows it. A copy gets a new ID.
+- Command `archiefmeta:resolve` and read-only OCS endpoint `GET /api/v1/records/{recordId}`.
+- The Archive tab shows the record ID as a second identificatie with its own bron. It replaces the file ID fallback.
+
 ## 0.1.0 - 2026-11-16
 
 ### Added
