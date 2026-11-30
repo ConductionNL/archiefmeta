@@ -1,14 +1,14 @@
 ---
-title: 11 t/m 24 november 2026 (lopend)
+title: 11 t/m 24 november 2026
 sidebar_position: 3
-description: Voortgangsnotitie archiefwaardige opslag, 11 t/m 24 november 2026. Lopend, stand 19 november.
+description: Voortgangsnotitie archiefwaardige opslag, 11 t/m 24 november 2026.
 ---
 
 <div lang="nl">
 
 # Voortgang 11 t/m 24 november 2026
 
-*Achteraf vastgelegd op 16 november 2026.* Deze periode loopt nog. Bijgewerkt op 19 november 2026.
+*Begonnen op 16 november 2026, afgesloten op 30 november 2026.*
 
 ## Opgeleverd
 
@@ -26,22 +26,24 @@ description: Voortgangsnotitie archiefwaardige opslag, 11 t/m 24 november 2026. 
 - 18 november 2026: de MDTO-waardering en de informatiecategorie toegevoegd aan de zijbalk ([ConductionNL/archiefmeta#5](https://github.com/ConductionNL/archiefmeta/pull/5)).
 - 19 november 2026: demonstratie van D3 opgenomen op Nextcloud 35.0.3 met Ceph RGW, inclusief de Verkenner uit de demo van de gemeente Haarlem, live gekoppeld: [Demonstratie D3](../demo-d3.mdx). Daarbij bleek dat bestands-ID's al tijdens het verwijderen veranderen, zonder herscan.
 - 19 november 2026: de bevindingen uit de demonstratie verwerkt. Verzoek 2 bestaat grotendeels al als de app files_versions_s3 van Nextcloud; D1 is daarop gecorrigeerd. Met die app weigert de opslag het verwijderen van een vergrendelde versie echt, maar Nextcloud meldt een serverfout. Dat is opgenomen in [D2 Ontwerp](../d2-ontwerp.mdx). De grens van tien S3-tags per object staat op de pagina [MDTO-afstemming](../mdto.mdx).
+- 19 november 2026: de video van de demonstratie naar de opdrachtgever gestuurd.
+- [aanvullen: datum]: de opdrachtgever heeft D1 en D3 geaccepteerd op basis van de video.
 
 ## Gepland
 
-- Keuze (a) bevestigen bij het stuurmoment met VNG na D1, daarna samen met Nextcloud vastleggen.
-- D1: beoordeling na aanvulling van de toezeggingen uit Berlijn en de afstemming met Ede. Nextcloud gevraagd de toezeggingen schriftelijk te bevestigen.
-- D3: demonstratie, daarna afronding. Gepland: de zijbalk, een geweigerde wijziging via WebDAV, een aangepaste tag in S3 met verversen, en de scenario's A.3 en G uit de tests. De MDTO-waardering komt in de zijbalk.
-- D4: beoordeling op 18 december 2026.
-- D2: tests in compliance-modus en op Ceph RGW afronden. Bugreports bij Nextcloud los van het verzoek om een weigering met reden.
-- D5: afstemmen op de hash-identiteit die Nextcloud bouwt.
+Voor de periode van 25 november tot en met 8 december:
+
+- D2: twee kleine, afgebakende wijzigingen bouwen die een weigering van de opslag zichtbaar maken. Ze staan los van de vraag waar bewaartermijnen worden bepaald.
+- D5: een identificatie per record bouwen in archiefmeta, die met het object meereist.
+- Bugreports bij Nextcloud indienen, los van het verzoek om een weigering met reden.
+- Keuze (a) bevestigen bij het stuurmoment met VNG.
 - D3: overstappen op de schema-API van PR 66355 zodra die er is.
 - Deadlines: D2, D3 en D5 op 11 december 2026, D4 en D6 op 18 december 2026.
 
 ## Risico's
 
 - Keuze (a), een verwijdering die de opslaglaag weigert, wijkt af van wat Nextcloud voorstelt: bestuurde verwijdering via Nextcloud Governance. Ons voorstel is beide: Governance als eerste filter, de opslag als slot.
-- Onbekend is of Nextcloud Governance beschikbaar is zonder abonnement. Dat raakt keuze (d): Archiefwet-functionaliteit werkt zonder SLA-abonnement.
+- Of de Archiefwet-functies van Nextcloud Governance zonder abonnement beschikbaar zijn, raakt keuze (d). Die vraag ligt bij VNG en Nextcloud.
 - Een hash identificeert een versie, geen record. Een identificatie per record over versies heen is nog niet toegezegd.
 - De afstemming met de gemeente Ede is nog niet gestart. [aanvullen: als dat wel zo is]
 - D4 vraagt schriftelijke afspraken met Nextcloud over beheer en onderhoud. Die zijn er nog niet.
@@ -54,5 +56,7 @@ Nog geen schriftelijke afspraken. Nextcloud gaf in overleg aan dat:
 - bestuurde verwijdering volgens Nextcloud loopt via Nextcloud Governance (retentielabels, legal hold), in de permissielaag;
 - Nextcloud deze cyclus werkt aan bestandsidentiteit op basis van hashes;
 - de schema-API (PR 66355) bedoeld is voor Governance-labels en voor het inbedden van metagegevens in documenten, en dat Nextcloud een gebruikersinterface bewust overlaat aan integratie-apps.
+
+Op 18 november steunde een tweede ontwikkelaar van Nextcloud op [PR 66355](https://github.com/nextcloud/server/pull/66355) een type voor meerdere waarden, zodat integraties lijsten niet tot één tekst hoeven samen te voegen.
 
 </div>
