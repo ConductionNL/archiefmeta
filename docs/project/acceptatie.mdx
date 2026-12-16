@@ -1,0 +1,97 @@
+---
+sidebar_position: 9
+title: Acceptatie
+description: Per deliverable D1 tot en met D6 de acceptatiecriteria, waar het resultaat staat en de status.
+---
+
+<div lang="nl">
+
+# Acceptatie
+
+Stand: 16 december 2026. Deze pagina is onderdeel van deliverable D6. Ze zet per deliverable de acceptatiecriteria naast het resultaat. Ze leest op zichzelf: elke regel linkt naar de plek waar je het resultaat kunt nagaan.
+
+## Waar alles staat
+
+| Wat | Waar |
+| --- | --- |
+| Repository | [github.com/ConductionNL/archiefmeta](https://github.com/ConductionNL/archiefmeta), AGPL-3.0, branch `development` |
+| Documentatiesite | [archiefmeta.conduction.nl](https://archiefmeta.conduction.nl) |
+| Projectnotities | [Over het project](./index.mdx), [voortgangsnotities](./voortgang/index.mdx) |
+| Testresultaten D3 | [PROPPATCH refused](../evidence/proppatch-refused.md): 25 van 25 controles geslaagd |
+| Testresultaten D2 | [D2 acceptance](../evidence/d2-acceptance.md): 8 van 8 controles geslaagd, op Nextcloud 34 en 35 |
+| Testresultaten D5 | [Record ID live run](../evidence/record-id-live.md): 23 van 23 controles geslaagd; [D5 acceptance](https://github.com/ConductionNL/archiefmeta/blob/development/docs/evidence/d5-acceptance.md) |
+| Testresultaten opslag | [S3 Object Lock deletes](../evidence/s3-object-lock-deletes.md) en [Object Lock op Ceph RGW en in COMPLIANCE-modus](../evidence/s3-object-lock-ceph-compliance.md) |
+| Video | [Demonstratie D3](./demo-d3.mdx), 19 november 2026, Nextcloud 35.0.3 met Ceph RGW |
+| Installatie en architectuur | [Installatie en configuratie](./installatie.mdx), [Architectuur](./architectuur.mdx) |
+
+Status betekent: **geaccepteerd** door de opdrachtgever, **opgeleverd** en klaar voor acceptatie, of **in afronding** met de restpunten erbij.
+
+## D1 Analyse en toewijzing
+
+Deadline 6 november 2026. Status: **geaccepteerd**, aangevuld op 16 december 2026 met de overlap met de Governance-app.
+
+| Criterium | Resultaat | Status |
+| --- | --- | --- |
+| De zes verzoeken zijn toegewezen aan een component | [Toewijzing per verzoek](./d1-analyse.mdx#toewijzing-per-verzoek) | Geaccepteerd |
+| Per verzoek de benodigde interface en de stand bij Nextcloud | [Huidige stand](./d1-analyse.mdx#huidige-stand-in-nextcloud), [interfaces voor verzoek 1 en 2](./d1-analyse.mdx#interfaces-voor-verzoek-1-en-2) | Geaccepteerd |
+| Een besluitvoorstel over de vier architectuurkeuzes (a) tot en met (d) | [Besluitvoorstel](./d1-analyse.mdx#besluitvoorstel-vier-architectuurkeuzes). Keuze (a) bevestigd door de Product Owner op 16 december 2026 | Geaccepteerd; schriftelijke bevestiging van keuze (a) door de opdrachtgever volgt |
+| Verhouding tot bestaande apps en de Governance-app | [Overlap met de Governance-app](./d1-analyse.mdx#overlap-met-de-governance-app), [overlap met bestaande apps](./d1-analyse.mdx#overlap-met-bestaande-apps) | Opgeleverd |
+
+## D2 Verwijdering die de opslaglaag weigert
+
+Deadline 11 december 2026. Status: **opgeleverd**, klaar voor acceptatie.
+
+| Criterium | Resultaat | Status |
+| --- | --- | --- |
+| Scenario 1: een verwijdering tijdens een bewaartermijn wordt geweigerd, met reden, ook bij een map, en er verdwijnt niets | Opslagslot in archiefmeta, [pull request 15](https://github.com/ConductionNL/archiefmeta/pull/15). Controles 1a tot en met 1e in [D2 acceptance](../evidence/d2-acceptance.md) | Opgeleverd |
+| Scenario 2: een verwijdering na een geregistreerd vernietigingsbesluit wordt uitgevoerd, met een apart opslagaccount; in COMPLIANCE-modus en onder legal hold geweigerd | Controles 2a tot en met 2c in [D2 acceptance](../evidence/d2-acceptance.md) | Opgeleverd |
+| Logging van elke weigering, elk besluit en elke vernietiging, met record-ID | [Opslagslot en vernietiging, logging](../guide/storage-lock.md#logging); logregels in de [groene run](https://github.com/ConductionNL/archiefmeta/actions/runs/49836198804) | Opgeleverd |
+| Geautomatiseerde tests | Unittests en de workflow [D2 acceptance](https://github.com/ConductionNL/archiefmeta/actions/workflows/d2-acceptance.yml) op Nextcloud 34 en 35 met MinIO; [groene run 49836198804](https://github.com/ConductionNL/archiefmeta/actions/runs/49836198804) | Opgeleverd |
+| Ontwerp en wat upstream blijft | [D2 Ontwerp](./d2-ontwerp.mdx) | Opgeleverd |
+
+## D3 Metagegevens uit de opslaglaag, alleen-lezen, met bron
+
+Deadline 11 december 2026. Status: **geaccepteerd** op basis van de demonstratie.
+
+| Criterium | Resultaat | Status |
+| --- | --- | --- |
+| Metagegevens uit de opslaglaag zijn in Nextcloud zichtbaar | De tab Archief in de Files-zijbalk, zes MDTO-velden: [handleiding](../guide/index.md), [MDTO-afstemming](./mdto.mdx) | Geaccepteerd |
+| Bij elk gegeven de bron en het tijdstip | Bron en tijdstip onder elke waarde; [testresultaten](../evidence/proppatch-refused.md) | Geaccepteerd |
+| Niemand kan de gegevens in Nextcloud wijzigen | PROPPATCH en de API geweigerd voor elke gebruiker: [PROPPATCH refused](../evidence/proppatch-refused.md), 25 van 25 | Geaccepteerd |
+| Demonstratie | [Video van 19 november 2026](./demo-d3.mdx) | Geaccepteerd |
+| Code | [archiefmeta](https://github.com/ConductionNL/archiefmeta), pull requests [1](https://github.com/ConductionNL/archiefmeta/pull/1) en [5](https://github.com/ConductionNL/archiefmeta/pull/5) | Geaccepteerd |
+
+## D4 Wijzigingen in Nextcloud core
+
+Deadline 18 december 2026. Status: **opgeleverd**, met benoemde restpunten. De opdracht schrijft acceptatie voor op indiening en afstemming.
+
+| Criterium | Resultaat | Status |
+| --- | --- | --- |
+| Voorstellen openbaar ingediend bij Nextcloud | [Issue 66498](https://github.com/nextcloud/server/issues/66498), [issue 66499](https://github.com/nextcloud/server/issues/66499), reactie op [PR 66355](https://github.com/nextcloud/server/pull/66355) | Opgeleverd |
+| Afstemming met Nextcloud vastgelegd | [D4 Verslag afstemming](./d4-verslag.mdx), [Stand richting Nextcloud](./stand-nextcloud.mdx) | Opgeleverd |
+| Bijdragen aan code | Oplossing voor [issue 67573](https://github.com/nextcloud/server/issues/67573) en de melding in files_versions_s3, beide gereed; de indiening staat in het [verslag](./d4-verslag.mdx#verloop) | In afronding |
+| Afspraken over beheer, onderhoud en SLA | Benoemd restpunt, bespreking met de directie van Nextcloud begin 2027 ([restpunten](./d4-verslag.mdx#restpunten)) | Restpunt |
+
+## D5 Duurzame objectidentiteit
+
+Deadline 11 december 2026. Status: **in afronding**. De record-ID is gebouwd; de resolver en het verplaatsen tussen opslagen staan in [pull request 16](https://github.com/ConductionNL/archiefmeta/pull/16).
+
+| Criterium | Resultaat | Status |
+| --- | --- | --- |
+| De identificatie staat in de tab Archief, naast de D3-velden | [Durable record ID](../record-id.md), [Record ID live run](../evidence/record-id-live.md) met schermafbeeldingen | Opgeleverd |
+| Een resolver: een duurzame link die van buiten Nextcloud naar de actuele plek leidt | Losse component `resolver/` in [pull request 16](https://github.com/ConductionNL/archiefmeta/pull/16); bewijs in [D5 acceptance](https://github.com/ConductionNL/archiefmeta/blob/development/docs/evidence/d5-acceptance.md) | In afronding |
+| De ID blijft gelijk na hernoemen, verplaatsen en een andere opslag | Hernoemen, verplaatsen, nieuwe versie en scenario G: [Record ID live run](../evidence/record-id-live.md). Andere opslag: [pull request 16](https://github.com/ConductionNL/archiefmeta/pull/16), [D5 acceptance](https://github.com/ConductionNL/archiefmeta/blob/development/docs/evidence/d5-acceptance.md) | Deels opgeleverd, rest in afronding |
+| Geautomatiseerde tests | Unittests; de workflow D5 acceptance in [pull request 16](https://github.com/ConductionNL/archiefmeta/pull/16) | In afronding |
+
+## D6 Documentatie
+
+Deadline 18 december 2026. Status: **opgeleverd**, klaar voor acceptatie.
+
+| Criterium | Resultaat | Status |
+| --- | --- | --- |
+| Installatie en configuratie, zo dat een andere overheid de omgeving zelf opbouwt | [Installatie en configuratie](./installatie.mdx): S3 met Object Lock op MinIO en Ceph RGW, Nextcloud 35, archiefmeta en files_versions_s3, alle occ-commando's en instellingen, de tests en bekende problemen | Opgeleverd |
+| Architectuur: de onderdelen, hoe ze samenhangen, waar elk verzoek landt | [Architectuur](./architectuur.mdx), met de besluiten over de keuzes (a) tot en met (d) | Opgeleverd |
+| Een acceptatieoverzicht per deliverable | Deze pagina | Opgeleverd |
+| Openbaar en herbruikbaar | Alles in [de repository](https://github.com/ConductionNL/archiefmeta) onder AGPL-3.0, gepubliceerd op [archiefmeta.conduction.nl](https://archiefmeta.conduction.nl). Engelstalige handleiding: [User and admin guide](../guide/index.md) | Opgeleverd |
+
+</div>
