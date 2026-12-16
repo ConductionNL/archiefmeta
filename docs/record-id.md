@@ -97,7 +97,7 @@ The [live run](./evidence/record-id-live.md) shows every step with real outputs:
 
 ### Moves across storages
 
-Nextcloud moves a file to another storage as a copy plus a delete: primary object storage to an external S3 mount, an S3 mount to a local mount, and back. The file arrives with a new file ID, and the copied object does not carry the tags of the source. The app therefore remembers the file IDs under the moved file or folder just before the move (`BeforeNodeRenamedEvent`), and after the move (`NodeRenamedEvent`) the record follows its file to the new file ID. On S3 the new object is tagged again. For a folder, every file in it keeps its record.
+Nextcloud moves a file to another storage by copying the bytes and deleting the source: primary object storage to an external S3 mount, an S3 mount to a local mount, and back. On Nextcloud 34 and 35 a WebDAV move keeps the file ID, but the new object does not carry the tags of the old one. The app remembers the file IDs and mount points under the moved file or folder just before the move (`BeforeNodeRenamedEvent`). After the move (`NodeRenamedEvent`) every file that changed storage is tagged again, and when a move did give a file a new file ID, the record follows it there. For a folder, every file in it keeps its record.
 
 A copy is still a new record. On storage that is not S3 the ID lives only in Nextcloud.
 
