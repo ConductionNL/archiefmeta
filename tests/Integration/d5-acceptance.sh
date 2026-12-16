@@ -185,5 +185,6 @@ check "2d a record whose file is gone answers 410" "$([ "$STATUS" = 410 ] && ech
 location "$RESOLVER_URL/health"
 log "Resolver health: HTTP $STATUS"
 
+echo "folder-move=$J1:/$EXT_MOUNT/dossier-d5" > "$OUT/screenshot-targets"
 log "## Result: $pass passed, $fail failed"
 [ "$fail" = 0 ]

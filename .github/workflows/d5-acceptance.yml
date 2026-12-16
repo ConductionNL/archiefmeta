@@ -58,6 +58,14 @@ jobs:
           extensions: gd, zip, curl, xml, mbstring, intl, sqlite3, pdo_sqlite
           coverage: none
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build the sidebar
+        working-directory: archiefmeta
+        run: npm ci --no-audit --no-fund && npm run build
+
       - name: Nextcloud server
         run: |
           git clone --depth 1 --branch ${{ matrix.server }} https://github.com/nextcloud/server server
@@ -110,7 +118,7 @@ jobs:
           PHP
           php occ maintenance:install --database sqlite --admin-user admin --admin-pass "$NC_PASS"
           cp -r ../archiefmeta apps/archiefmeta
-          rm -rf apps/archiefmeta/.git
+          rm -rf apps/archiefmeta/.git apps/archiefmeta/node_modules
           php occ app:enable files_external archiefmeta
           php occ config:app:set archiefmeta resolver_url --value=http://127.0.0.1:8090
           php occ config:app:set archiefmeta resolver_token --value=resolver-d5-token --sensitive
@@ -132,6 +140,14 @@ jobs:
 
       - name: D5 acceptance
         run: OUT=${{ github.workspace }}/evidence bash archiefmeta/tests/Integration/d5-acceptance.sh
+
+      - name: Screenshot of the Archive tab after a move across storages
+        if: success()
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/pw && (cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright-core@1.49.1 >/dev/null)
+          NC_URL=http://127.0.0.1:8080 NC_USER=admin PLAYWRIGHT=/tmp/pw/node_modules/playwright-core CHROME=/usr/bin/google-chrome \
+            node archiefmeta/tests/Integration/record-id-screenshot.cjs evidence $(cat evidence/screenshot-targets)
 
       - name: Evidence to the job summary
         if: always()

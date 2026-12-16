@@ -95,6 +95,14 @@ The lookup table keeps `relinked_from` and `relinked_at`, and the sidebar shows 
 
 The [live run](./evidence/record-id-live.md) shows every step with real outputs: upload, rename, move, new version, copy, scenario G and access control on resolve.
 
+### Moves across storages
+
+Nextcloud moves a file to another storage as a copy plus a delete: primary object storage to an external S3 mount, an S3 mount to a local mount, and back. The file arrives with a new file ID, and the copied object does not carry the tags of the source. The app therefore remembers the file IDs under the moved file or folder just before the move (`BeforeNodeRenamedEvent`), and after the move (`NodeRenamedEvent`) the record follows its file to the new file ID. On S3 the new object is tagged again. For a folder, every file in it keeps its record.
+
+A copy is still a new record. On storage that is not S3 the ID lives only in Nextcloud.
+
+The [D5 acceptance run](./evidence/d5-acceptance.md) shows one record through a rename, a move and six storage changes.
+
 Only the record ID is re-linked. Shares, system tags and comments on the old file ID stay lost; that is core's part. The other archival fields of the new file ID are read again on the next write or `occ archiefmeta:refresh`.
 
 ## How it resolves
@@ -120,6 +128,15 @@ The endpoint looks the record up and then searches the file in the caller's own 
 
 Resolving may repair the lookup table (re-link or mark missing) before the access check. That writes nothing the caller can see.
 
+### A durable reference from outside Nextcloud
+
+A link such as `https://resolver.example.org/r/<record-id>` stays valid whatever happens to the file. Two hops:
+
+1. The standalone [resolver](https://github.com/ConductionNL/archiefmeta/tree/development/resolver) redirects to the Nextcloud that holds the record: `<nextcloud>/index.php/apps/archiefmeta/r/<record-id>`.
+2. That Nextcloud route redirects to the file that holds the record now (`/index.php/f/<fileid>`). It asks the user to log in and answers 404 for a file the user cannot open, like the OCS endpoint.
+
+The resolver keeps only record IDs, the Nextcloud that holds each one and its state. The app feeds it every 15 minutes, or with `occ archiefmeta:resolver:export`, once the admin sets `resolver_url` and `resolver_token`. It can also rebuild its index from the `archiefmeta-record-id` tags in a bucket, without Nextcloud. A record no file holds any more answers 410.
+
 ## In the sidebar
 
 ![The Archive tab with the organisation's kenmerk from the storage and the record ID with its own bron](./screenshots/archiefmeta-record-id-kenmerk-en.png)
@@ -144,5 +161,5 @@ occ archiefmeta:refresh alice/files --recursive
 - **Ten tags.** An object that already has ten other tags cannot carry the record ID.
 - **Cost of the cache listener.** Every new file cache entry on an external S3 mount costs one `GetObjectTagging` request, also during a scan of a large bucket.
 - **Copies outside Nextcloud.** A copy made directly in S3 carries the tag of the original. Nextcloud sees it as a new file; because the original still exists, the app treats it as a copy and gives it a new ID at the first write or refresh. Until then it shows no record ID.
-- **Non-S3 storage.** The ID does not travel with the object there, see above.
+- **Non-S3 storage.** The ID does not travel with the object there, see above. A rebuild of the resolver from a bucket finds only records on S3.
 - **Re-linking needs the same object.** It works when the object is untouched, as in a refused delete or a rescan. A restore that writes a new object without its tags, or a move outside Nextcloud to another key, is found only when the tag came along.
