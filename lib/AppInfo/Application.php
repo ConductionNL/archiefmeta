@@ -18,6 +18,7 @@ use OCA\ArchiefMeta\Source\FileIdSource;
 use OCA\ArchiefMeta\Source\S3\S3MetadataSource;
 use OCA\ArchiefMeta\Storage\FilesMetadataStore;
 use OCA\ArchiefMeta\Storage\IMetadataStore;
+use OCA\ArchiefMeta\Storage\StorageLockRegistration;
 use OCA\Files\Event\LoadAdditionalScriptsEvent;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -29,6 +30,7 @@ use OCP\Files\Cache\CacheEntryRemovedEvent;
 use OCP\Files\Events\Node\NodeCopiedEvent;
 use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Events\Node\NodeWrittenEvent;
+use OCP\Util;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -68,5 +70,8 @@ class Application extends App implements IBootstrap {
 
 	#[\Override]
 	public function boot(IBootContext $context): void {
+		// Off by default: the wrapper is only added when storage_lock_enabled is set.
+		$registration = $context->getServerContainer()->get(StorageLockRegistration::class);
+		Util::connectHook('OC_Filesystem', 'preSetup', $registration, 'register');
 	}
 }

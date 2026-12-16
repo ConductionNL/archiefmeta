@@ -24,3 +24,4 @@ spl_autoload_register(static function (string $class): void {
 
 require_once __DIR__ . '/stubs/oca_files_events.php';
 require_once __DIR__ . '/stubs/oc_hooks_emitter.php';
+require_once __DIR__ . '/stubs/oc_files_storage.php';

@@ -8,5 +8,6 @@ parameters:
 	scanFiles:
 		- tests/stubs/oca_files_events.php
 		- tests/stubs/oc_hooks_emitter.php
+		- tests/stubs/oc_files_storage.php
 	scanDirectories:
 		- vendor/nextcloud/ocp
