@@ -151,8 +151,8 @@ log "\`GET $RESOLVER_URL/r/$RID\` -> HTTP $R_STATUS, Location: $R_LOC"
 location "$R_LOC" -u "$NC_USER:$NC_PASS"
 N_STATUS="$STATUS"; N_LOC="$LOCATION"
 log "\`GET $R_LOC\` (logged in) -> HTTP $N_STATUS, Location: $N_LOC"
-location "$R_LOC"
-log "\`GET $R_LOC\` (not logged in) -> HTTP $STATUS, Location: $LOCATION"
+location "$R_LOC" -H 'Accept: text/html'
+log "\`GET $R_LOC\` (not logged in, as a browser) -> HTTP $STATUS, Location: $LOCATION"
 U_STATUS="$STATUS"; U_LOC="$LOCATION"
 check "2a resolver -> Nextcloud -> current file (file $NOW_ID); without login Nextcloud asks to log in" "$([ "$R_STATUS" = 302 ] && [ "$R_LOC" = "$NC_URL/index.php/apps/archiefmeta/r/$RID" ] && [ "$N_STATUS" = 303 ] && [[ "$N_LOC" == */index.php/f/$NOW_ID ]] && [[ "$U_STATUS" =~ ^30[23]$ ]] && [[ "$U_LOC" == *login* ]] && echo 1)"
 
