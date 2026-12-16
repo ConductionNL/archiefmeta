@@ -224,6 +224,54 @@ class RecordIdServiceTest extends TestCase {
 		$this->assertSame(self::A, $this->tags['a.txt']);
 	}
 
+	/**
+	 * @return array<string, array{0: string, 1: int, 2: string, 3: int}>
+	 */
+	public static function crossStorageMoves(): array {
+		return [
+			'primary to external S3' => ['primary/a.txt', 4, 'archive/a.txt', 7],
+			'external S3 to primary' => ['archive/a.txt', 7, 'primary/a.txt', 4],
+			'primary to local' => ['primary/a.txt', 4, 'local/a.txt', 9],
+			'local to external S3' => ['local/a.txt', 9, 'archive/a.txt', 7],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('crossStorageMoves')]
+	public function testAMoveAcrossStoragesKeepsTheRecord(string $from, int $fromStorage, string $to, int $toStorage): void {
+		$service = $this->service();
+		$service->ensure($this->file(103, $from, $fromStorage));
+
+		// Nextcloud copies the bytes to the other storage and deletes the source: a new file ID.
+		$link = $service->ensure($this->file(204, $to, $toStorage), null, 103);
+
+		$this->assertSame(self::A, $link?->getRecordId());
+		$this->assertSame(204, $link?->getFileId());
+		$this->assertSame(103, $link?->getRelinkedFrom());
+		$this->assertSame($toStorage, $link?->getStorageId());
+		$this->assertSame($to, $link?->getPath());
+		$this->assertSame(RecordId::STATE_LINKED, $link?->getState());
+		$this->assertCount(1, $this->links->rows);
+		if (!str_starts_with($to, 'local/') && !str_starts_with($to, 'primary/')) {
+			$this->assertSame(self::A, $this->tags[$to], 'the record travels with the new object');
+		}
+		$this->assertSame(str_starts_with($to, 'local/') ? RecordId::CARRIER_NEXTCLOUD : RecordId::CARRIER_S3_TAG, $link?->getCarrier());
+	}
+
+	public function testAMoveWithoutAKnownSourceGetsANewRecord(): void {
+		$service = $this->service();
+		$service->ensure($this->file(103, 'primary/a.txt'));
+		$link = $service->ensure($this->file(204, 'archive/b.txt', 7), null, 999);
+		$this->assertSame(self::B, $link?->getRecordId());
+	}
+
+	public function testAMoveWithinAStorageKeepsTheFileAndRecord(): void {
+		$service = $this->service();
+		$service->ensure($this->file(103, 'archive/a.txt'));
+		$link = $service->ensure($this->file(103, 'archive/sub/a.txt'), null, 103);
+		$this->assertSame(self::A, $link?->getRecordId());
+		$this->assertNull($link?->getRelinkedFrom());
+	}
+
 	public function testACopyGetsANewIdAndOverwritesTheCopiedTag(): void {
 		$service = $this->service();
 		$source = $this->file(103, 'a.txt');

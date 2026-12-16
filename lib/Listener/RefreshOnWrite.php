@@ -10,13 +10,17 @@ declare(strict_types=1);
 namespace OCA\ArchiefMeta\Listener;
 
 use OCA\ArchiefMeta\Service\MetadataRefresher;
+use OCA\ArchiefMeta\Service\MoveTracker;
 use OCA\ArchiefMeta\Service\RecordIdService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
+use OCP\Files\Events\Node\BeforeNodeRenamedEvent;
 use OCP\Files\Events\Node\NodeCopiedEvent;
 use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Events\Node\NodeWrittenEvent;
 use OCP\Files\File;
+use OCP\Files\Folder;
+use OCP\Files\Node;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -36,6 +40,7 @@ class RefreshOnWrite implements IEventListener {
 		private MetadataRefresher $refresher,
 		private RecordIdService $recordIds,
 		private LoggerInterface $logger,
+		private MoveTracker $moves,
 	) {
 	}
 
@@ -47,8 +52,12 @@ class RefreshOnWrite implements IEventListener {
 		} elseif ($event instanceof NodeCopiedEvent) {
 			$node = $event->getTarget();
 			$source = $event->getSource();
+		} elseif ($event instanceof BeforeNodeRenamedEvent) {
+			$this->moves->remember($event->getSource());
+			return;
 		} elseif ($event instanceof NodeRenamedEvent) {
-			$node = $event->getTarget();
+			$this->moved($event);
+			return;
 		} else {
 			return;
 		}
@@ -59,6 +68,50 @@ class RefreshOnWrite implements IEventListener {
 
 		$this->run('record ID', fn () => $this->recordIds->ensure($node, $source));
 		$this->run('refresh', fn () => $this->refresher->refresh($node));
+	}
+
+	/**
+	 * After a move every file keeps its record. A move within a storage keeps the
+	 * file ID; a move across storages gives new file IDs, and the IDs remembered
+	 * before the move tell the record where its file went.
+	 */
+	private function moved(NodeRenamedEvent $event): void {
+		$target = $event->getTarget();
+		$before = $this->moves->take($this->pathOf($event->getSource()));
+		$files = $target instanceof File ? ['' => $target] : ($target instanceof Folder && $before !== [] ? $this->filesUnder($target, $before) : []);
+		foreach ($files as $relative => $file) {
+			$this->run('record ID', fn () => $this->recordIds->ensure($file, null, $before[$relative] ?? null));
+			$this->run('refresh', fn () => $this->refresher->refresh($file));
+		}
+	}
+
+	/**
+	 * Files under a moved folder whose ID changed, by path relative to the folder.
+	 *
+	 * @param array<string, int> $before
+	 * @return array<string, File>
+	 */
+	private function filesUnder(Folder $folder, array $before): array {
+		$files = [];
+		foreach ($before as $relative => $oldId) {
+			try {
+				$file = $folder->get($relative);
+			} catch (Throwable) {
+				continue;
+			}
+			if ($file instanceof File && $file->getId() !== $oldId) {
+				$files[$relative] = $file;
+			}
+		}
+		return $files;
+	}
+
+	private function pathOf(Node $node): string {
+		try {
+			return $node->getPath();
+		} catch (Throwable) {
+			return '';
+		}
 	}
 
 	/**

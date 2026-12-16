@@ -35,6 +35,9 @@ Fields follow MDTO, the Dutch metadata standard for durable government informati
 		<php min-version="8.2"/>
 		<nextcloud min-version="34" max-version="36"/>
 	</dependencies>
+	<background-jobs>
+		<job>OCA\ArchiefMeta\BackgroundJob\ResolverExport</job>
+	</background-jobs>
 	<repair-steps>
 		<install>
 			<step>OCA\ArchiefMeta\Repair\RegisterMetadataFields</step>
@@ -49,6 +52,7 @@ Fields follow MDTO, the Dutch metadata standard for durable government informati
 		<command>OCA\ArchiefMeta\Command\DestructionRegister</command>
 		<command>OCA\ArchiefMeta\Command\Refresh</command>
 		<command>OCA\ArchiefMeta\Command\Resolve</command>
+		<command>OCA\ArchiefMeta\Command\ResolverExport</command>
 		<command>OCA\ArchiefMeta\Command\SetValues</command>
 		<command>OCA\ArchiefMeta\Command\Show</command>
 	</commands>
