@@ -19,7 +19,7 @@ Stand: 16 december 2026. Deze pagina is onderdeel van deliverable D6. Ze zet per
 | Projectnotities | [Over het project](./index.mdx), [voortgangsnotities](./voortgang/index.mdx) |
 | Testresultaten D3 | [PROPPATCH refused](../evidence/proppatch-refused.md): 25 van 25 controles geslaagd |
 | Testresultaten D2 | [D2 acceptance](../evidence/d2-acceptance.md): 8 van 8 controles geslaagd, op Nextcloud 34 en 35 |
-| Testresultaten D5 | [Record ID live run](../evidence/record-id-live.md): 23 van 23 controles geslaagd; [D5 acceptance](https://github.com/ConductionNL/archiefmeta/blob/development/docs/evidence/d5-acceptance.md) |
+| Testresultaten D5 | [Record ID live run](../evidence/record-id-live.md): 23 van 23 controles geslaagd; [D5 acceptance](../evidence/d5-acceptance.md) |
 | Testresultaten opslag | [S3 Object Lock deletes](../evidence/s3-object-lock-deletes.md) en [Object Lock op Ceph RGW en in COMPLIANCE-modus](../evidence/s3-object-lock-ceph-compliance.md) |
 | Video | [Demonstratie D3](./demo-d3.mdx), 19 november 2026, Nextcloud 35.0.3 met Ceph RGW |
 | Installatie en architectuur | [Installatie en configuratie](./installatie.mdx), [Architectuur](./architectuur.mdx) |
@@ -74,14 +74,14 @@ Deadline 18 december 2026. Status: **opgeleverd**, met benoemde restpunten. De o
 
 ## D5 Duurzame objectidentiteit
 
-Deadline 11 december 2026. Status: **in afronding**. De record-ID is gebouwd; de resolver en het verplaatsen tussen opslagen staan in [pull request 16](https://github.com/ConductionNL/archiefmeta/pull/16).
+Deadline 11 december 2026. Status: **opgeleverd**, klaar voor acceptatie. Record-ID in [pull request 11](https://github.com/ConductionNL/archiefmeta/pull/11), resolver en verplaatsen tussen opslagen in [pull request 16](https://github.com/ConductionNL/archiefmeta/pull/16), geautomatiseerde test groen op Nextcloud 34 en 35 ([run](https://github.com/ConductionNL/archiefmeta/actions/runs/49847769879)).
 
 | Criterium | Resultaat | Status |
 | --- | --- | --- |
 | De identificatie staat in de tab Archief, naast de D3-velden | [Durable record ID](../record-id.md), [Record ID live run](../evidence/record-id-live.md) met schermafbeeldingen | Opgeleverd |
-| Een resolver: een duurzame link die van buiten Nextcloud naar de actuele plek leidt | Losse component `resolver/` in [pull request 16](https://github.com/ConductionNL/archiefmeta/pull/16); bewijs in [D5 acceptance](https://github.com/ConductionNL/archiefmeta/blob/development/docs/evidence/d5-acceptance.md) | In afronding |
-| De ID blijft gelijk na hernoemen, verplaatsen en een andere opslag | Hernoemen, verplaatsen, nieuwe versie en scenario G: [Record ID live run](../evidence/record-id-live.md). Andere opslag: [pull request 16](https://github.com/ConductionNL/archiefmeta/pull/16), [D5 acceptance](https://github.com/ConductionNL/archiefmeta/blob/development/docs/evidence/d5-acceptance.md) | Deels opgeleverd, rest in afronding |
-| Geautomatiseerde tests | Unittests; de workflow D5 acceptance in [pull request 16](https://github.com/ConductionNL/archiefmeta/pull/16) | In afronding |
+| Een resolver: een duurzame link die van buiten Nextcloud naar de actuele plek leidt | Losse component [`resolver/`](https://github.com/ConductionNL/archiefmeta/tree/development/resolver), herbouwbaar uit de tags in de opslag; bewijs in [D5 acceptance](../evidence/d5-acceptance.md) | Opgeleverd |
+| De ID blijft gelijk na hernoemen, verplaatsen en een andere opslag | Hernoemen, verplaatsen, nieuwe versie en scenario G: [Record ID live run](../evidence/record-id-live.md). Andere opslag (primaire S3, externe S3, lokale opslag): [D5 acceptance](../evidence/d5-acceptance.md) | Opgeleverd |
+| Geautomatiseerde tests | 184 unittests en 14 resolvertests; de workflow D5 acceptance, groen op Nextcloud 34 en 35 ([run](https://github.com/ConductionNL/archiefmeta/actions/runs/49847769879)) | Opgeleverd |
 
 ## D6 Documentatie
 
