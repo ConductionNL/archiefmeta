@@ -1,0 +1,124 @@
+---
+sidebar_position: 8
+title: Architectuur
+description: De onderdelen van de proof of concept en hoe ze samenhangen, waar elk van de zes verzoeken landt, en welke architectuurkeuzes zijn genomen.
+---
+
+<div lang="nl">
+
+# Architectuur
+
+Stand: 16 december 2026. Deze pagina is onderdeel van deliverable D6. Ze laat zien hoe de onderdelen samenhangen. De afweging erachter staat in [D1 Analyse en toewijzing](./d1-analyse.mdx); die herhalen we hier niet. De interne opbouw van de app staat in het Engels op [Architecture](../architecture.md).
+
+## Het uitgangspunt
+
+De opslag is het slot, Nextcloud toont en meldt. Een bewaartermijn wordt afgedwongen in de opslaglaag. Geen app, beheerder of script kan daar omheen, ook niet buiten Nextcloud om. Nextcloud volgt die weigering en vertelt de gebruiker waarom.
+
+## De onderdelen
+
+```text
+   Medewerker (browser, WebDAV-client, netwerkschijf)
+                         │
+                         ▼
+ ┌───────────────────────────────────────────────────────────────┐
+ │ Nextcloud Server 35                                           │
+ │                                                               │
+ │   Files ── zijbalk-tab "Archief" ◄── archiefmeta (OCS, GET)   │
+ │     │                                                         │
+ │     │  verwijderen, hernoemen        ┌──────────────────────┐ │
+ │     ├──────────────────────────────► │ archiefmeta          │ │
+ │     │                                │  opslagslot (D2)     │ │
+ │     │  schrijven, kopiëren,          │  metagegevens (D3)   │ │
+ │     │  verplaatsen                   │  record-ID (D5)      │ │
+ │     ├──────────────────────────────► │  vernietiging (D2)   │ │
+ │     │                                └──────────┬───────────┘ │
+ │     │  versies                                  │             │
+ │     ├──────► files_versions_s3                  │             │
+ │     │              │                            │             │
+ │     ▼              │        IFilesMetadataManager (core)      │
+ │  primaire opslag   │        en eigen tabellen                 │
+ │  en files_external │                            │             │
+ └─────┬──────────────┼────────────────────────────┼─────────────┘
+       │ account van  │ versie-ID                  │ lezen: slot, tags, metadata
+       │ Nextcloud    │                            │ schrijven: tag record-ID
+       ▼              ▼                            ▼
+ ┌───────────────────────────────────────────────────────────────┐
+ │ S3-opslag met Object Lock (MinIO of Ceph RGW)                 │
+ │   primaire bucket: urn:oid:<fileid>                           │
+ │   externe bucket: pad binnen de koppeling                     │
+ │   per object: versies, bewaartermijn, legal hold, tags        │
+ └───────────────────────────────────────────────────────────────┘
+       ▲                                           ▲
+       │ vernietigingsaccount                      │ bewaartermijn en
+       │ (mag GOVERNANCE omzeilen)                 │ archiefgegevens
+       │                                           │ (in productie)
+ archiefmeta: destruction:execute          Objectenregister
+ na een geregistreerd besluit              (bron van de bewaartermijn)
+```
+
+| Onderdeel | Wat het doet | Van wie |
+| --- | --- | --- |
+| Nextcloud Server | Bestanden, rechten, WebDAV, de Files-interface. Biedt de metadata-API (`IFilesMetadataManager`) en de mogelijkheid om een verwijdering te weigeren met `ForbiddenException` | Nextcloud, ongewijzigd |
+| archiefmeta | Leest archiefgegevens uit de opslag en toont ze alleen-lezen met bron (D3). Vraagt vóór een verwijdering het slot op en weigert met reden (D2). Voert een geregistreerd vernietigingsbesluit uit (D2). Geeft elk record een duurzame ID (D5) | Conduction, [AGPL-3.0](https://github.com/ConductionNL/archiefmeta) |
+| files_versions_s3 | Toont de versies uit de bucket als versies in Nextcloud en verwijdert een versie met de versie-ID | Nextcloud, [bestaande app](https://github.com/nextcloud/files_versions_s3) |
+| S3-opslag met Object Lock | Bewaart elk object met versies. Weigert het verwijderen van een vergrendelde versie. Draagt de tags en metadata | MinIO of Ceph RGW; elke S3-opslag met Object Lock |
+| Objectenregister | Bepaalt in productie de bewaartermijn en de archiefgegevens. De opslag handhaaft ze | Buiten deze iteratie. In de proof of concept is de opslag zelf de bron |
+
+## De stromen
+
+**Een bestand wordt geschreven.** Nextcloud schrijft het object in de bucket. archiefmeta krijgt de gebeurtenis, geeft het record een ID, zet die als tag `archiefmeta-record-id` op het object en leest het slot, de tags en de metadata. De waarden bewaart de app via de metadata-API van core, met bron en tijdstip, als niet te wijzigen.
+
+**Een gebruiker bekijkt het bestand.** De tab Archief vraagt de waarden op via een GET-route van archiefmeta. Een WebDAV-client leest dezelfde waarden als `nc:metadata-archiefmeta-*`. Een wijziging weigert core voor iedereen.
+
+**Een gebruiker verwijdert een bestand of map.** Met het opslagslot aan vraagt archiefmeta eerst bij de opslag de bewaartermijn en de legal hold op. Staat er een slot op, dan antwoordt Nextcloud HTTP 403 met de reden en de datum, en verdwijnt er niets. Zonder slot gaat alles zoals altijd.
+
+**Een besluit tot vernietiging.** Een beheerder registreert het besluit met occ. Bij uitvoeren verwijdert archiefmeta elke versie van de objecten uit het besluit, met een apart opslagaccount dat de GOVERNANCE-termijn mag omzeilen. In COMPLIANCE-modus of onder legal hold weigert de opslag, en dat meldt de app. Nooit meer dan het besluit noemt.
+
+**Een record wordt teruggezocht.** `occ archiefmeta:resolve <record-id>` en een GET-route vinden het bestand dat het record nu bevat. Krijgt een object een nieuwe file-ID, dan vindt de app het record terug via de tag. Met D5 komt er een kleine, losse resolver bij die een duurzame link doorstuurt naar de actuele plek ([pull request 16](https://github.com/ConductionNL/archiefmeta/pull/16)).
+
+## Waar elk verzoek landt
+
+| Verzoek | Waar het leeft | Wat er in deze iteratie is |
+| --- | --- | --- |
+| 1. Wijzigingsmeldingen uit de opslaglaag | Nextcloud Server en de opslag | Geanalyseerd, niet gebouwd. Zonder melding leest archiefmeta bij schrijven, kopiëren, verplaatsen en `occ archiefmeta:refresh`. Benodigde interface: [D1](./d1-analyse.mdx#verzoek-1-wijzigingsmeldingen) |
+| 2. Gedelegeerde versiegeschiedenis | files_versions_s3 en de opslag | Bestaat grotendeels als app van Nextcloud, getest op Ceph RGW. Een nette melding bij een geweigerde versieverwijdering ligt klaar ([D4](./d4-verslag.mdx)) |
+| 3. Metagegevens uit de opslaglaag, alleen-lezen | archiefmeta op de metadata-API van core | Gebouwd en geaccepteerd (D3). Overstap naar de schema-API van Nextcloud 36 is één klasse ([Architecture](../architecture.md)) |
+| 4. Bestuurde verwijdering | De opslag (Object Lock), met archiefmeta als opslagslot in Nextcloud | Gebouwd (D2): weigeren met reden, vernietigen na een besluit, logging. Fouten per object bij een map en een getypeerde weigering in core blijven upstream |
+| 5. Duurzame objectidentiteit | archiefmeta, met de ID als tag op het object | Gebouwd (D5): een UUID per record over versies heen, terug te vinden na een nieuwe file-ID. Resolver en verplaatsen tussen opslagen in afronding |
+| 6. Abstractie van informatieobjecten | Een archief-app, het objectenregister, de Governance-app | Geanalyseerd, niet gebouwd. Taken, notities en berichten vragen dezelfde metagegevens en identiteit |
+
+## De vier architectuurkeuzes
+
+De keuzes en de afweging staan in [D1](./d1-analyse.mdx#besluitvoorstel-vier-architectuurkeuzes). Dit is wat ermee gebeurd is.
+
+| Keuze | Besluit | Zo is het uitgevoerd |
+| --- | --- | --- |
+| (a) De opslaglaag kan een verwijdering weigeren, niet alleen een app | Overgenomen. Bevestigd door de Product Owner op 16 december 2026; de schriftelijke bevestiging van de opdrachtgever volgt | De bucket draait met Object Lock. archiefmeta vraagt het slot op en weigert met `ForbiddenException`, de route die Nextcloud op 3 december bevestigde. Governance van Nextcloud kan ernaast het eerste filter zijn |
+| (b) Het objectenregister is de enige bron van de bewaartermijn | Overgenomen als principe | In de proof of concept is het slot op het object de bron. Een register sluit later aan als extra bron in archiefmeta, op dezelfde interface |
+| (c) Metagegevens dragen bronvermelding | Overgenomen, met een afwijking | Elke waarde draagt bron en tijdstip. Nextcloud wil de bron niet in de metadata-API, dus archiefmeta bewaart haar binnen de waarde |
+| (d) Archiefwet-functionaliteit werkt zonder SLA-abonnement | Overgenomen | Alles wat in deze iteratie is gebouwd is AGPL-3.0, zonder licentiesleutel. Of Governance van Nextcloud zonder abonnement werkt, bespreken VNG en Nextcloud |
+
+## Wat nu gebouwd is en wat later komt
+
+**Gebouwd in deze iteratie, zonder wijziging in Nextcloud core:**
+
+- archiefmeta 0.3: de tab Archief met zes MDTO-velden, bron en tijdstip (D3).
+- Het opslagslot en vernietiging na een besluit, met logging en een integratietest op MinIO (D2).
+- De duurzame record-ID als tag op het object (D5).
+- Testresultaten op MinIO en Ceph RGW, in GOVERNANCE- en COMPLIANCE-modus ([evidence](../evidence/s3-object-lock-ceph-compliance.md)).
+
+**Bij Nextcloud, upstream ([D4](./d4-verslag.mdx)):**
+
+- Fouten per object lezen bij het verwijderen van een map ([issue 67573](https://github.com/nextcloud/server/issues/67573)).
+- Een getypeerde weigering in core, met reden en gebeurtenis ([issue 66498](https://github.com/nextcloud/server/issues/66498)).
+- Eén identificatie per record over versies heen, naast de hash-identiteit ([issue 66499](https://github.com/nextcloud/server/issues/66499)).
+- De schema-API met een lijsttype ([PR 66355](https://github.com/nextcloud/server/pull/66355)), gepland voor Nextcloud 36.
+- "Niet toegestaan" in plaats van HTTP 500 in files_versions_s3.
+
+**Later, buiten deze iteratie:**
+
+- Wijzigingsmeldingen uit de opslag (verzoek 1).
+- Het objectenregister als bron van de bewaartermijn.
+- Abstractie van informatieobjecten (verzoek 6), MDTO-export en overdracht naar een e-depot.
+
+</div>
