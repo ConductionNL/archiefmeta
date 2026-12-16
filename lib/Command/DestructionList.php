@@ -52,7 +52,7 @@ class DestructionList extends Command {
 			return self::SUCCESS;
 		}
 		foreach ($rows as $row) {
-			$output->writeln(sprintf('%s  %s  %s  %d record(s)  %s', $row['reference'], $row['decidedOn'], $row['decidedBy'], count($row['recordIds']), $row['executedAt'] === null ? 'not carried out' : 'carried out ' . $row['executedAt']));
+			$output->writeln(sprintf('%s  %s  %s  %d record(s)  %s', $row['reference'], $row['decidedOn'], $row['decidedBy'], count($row['recordIds']), $row['executedAt'] === null ? 'never run' : 'last run ' . $row['executedAt']));
 		}
 		return self::SUCCESS;
 	}

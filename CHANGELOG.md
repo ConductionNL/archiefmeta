@@ -7,6 +7,15 @@
 
 All notable changes to this app are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.3.0 - unreleased
+
+### Added
+
+- Storage lock (off by default, `storage_lock_enabled`): on S3 primary object storage and S3 external storage, a delete of a file or folder, a move into the trash bin and a rename on an external mount are refused with HTTP 403 and the reason when the storage holds an Object Lock retention date in the future or a legal hold on the object.
+- Destruction decisions: `occ archiefmeta:destruction:register`, `:list` and `:execute`. Carrying out a decision deletes every version of the covered records with a separate storage account that may bypass GOVERNANCE retention, and refuses COMPLIANCE mode and legal hold.
+- Every refusal, decision and destruction is logged with the record ID, and sent to the audit log.
+- The app now loads as a filesystem app, so the storage wrapper is in place before the filesystem is set up.
+
 ## 0.2.0 - unreleased
 
 ### Added
