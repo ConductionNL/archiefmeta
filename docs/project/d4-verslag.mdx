@@ -1,0 +1,61 @@
+---
+sidebar_position: 6
+title: D4 Verslag afstemming met Nextcloud
+description: Verslag van de afstemming met Nextcloud in iteratie 1, met de ingediende bijdragen, de openstaande punten en de planning richting de februari-release.
+---
+
+<div lang="nl">
+
+# D4 Verslag afstemming met Nextcloud
+
+Stand: 16 december 2026. Dit verslag is deliverable D4 van iteratie 1 van archiefwaardige opslag in Nextcloud. Acceptatie van D4 vindt plaats op indiening en afstemming, zoals de opdracht voorschrijft.
+
+## Uitgangspunt
+
+Tijdens de Nextcloud Community Conference en Contributor Week in Berlijn (september 2026) heeft Nextcloud volgens de opdracht toegezegd twee core-wijzigingen op te nemen in het releaseplan, met de februari-release als doel. Welke twee wijzigingen dat zijn, is niet schriftelijk vastgelegd. Dat punt staat bij de restpunten.
+
+## Verloop
+
+| Datum | Wat | Waar |
+| --- | --- | --- |
+| 10 november 2026 | Voorstellen openbaar ingediend: bestuurde verwijdering en duurzame identiteit, en een reactie op de nieuwe metadata-API | [Issue 66498](https://github.com/nextcloud/server/issues/66498), [issue 66499](https://github.com/nextcloud/server/issues/66499), [PR 66355](https://github.com/nextcloud/server/pull/66355) |
+| 10 tot 16 november | Nextcloud reageerde: verwijderen hoort volgens Nextcloud bij de Governance-app, Nextcloud werkt aan bestandsidentiteit op basis van hashes, en de schema-API laat de gebruikersinterface aan integratie-apps | Overleg en GitHub |
+| 17 november | Testresultaten met S3 Object Lock gedeeld; de vraag naar één identificatie per record over versies heen gesteld; een lijsttype voor meerdere waarden onderbouwd | Reacties op 66498, 66499 en 66355 |
+| 18 november | Een tweede ontwikkelaar van Nextcloud steunde het lijsttype | PR 66355 |
+| 3 december | Nextcloud bevestigde dat een opslag een verwijdering nu al kan weigeren met een melding die de gebruiker bereikt. Een maintainer meldde zelf de fout die onze tests vonden: Nextcloud negeert weigeringen bij het verwijderen van een map | [Reactie op 66498](https://github.com/nextcloud/server/issues/66498#issuecomment-7374595236), [issue 67573](https://github.com/nextcloud/server/issues/67573) |
+| 15 december | De metadata-API is in review, gepland voor Nextcloud 36 | PR 66355 |
+| 16 december | Onze oplossing voor issue 67573 gereed, met unittests; indiening bij Nextcloud [aanvullen: PR-nummer] | nextcloud/server |
+| 16 december | Oplossing gereed: een geweigerde verwijdering van een versie meldt "niet toegestaan" met de reden in plaats van een serverfout; indiening [aanvullen: PR-nummer] | nextcloud/files_versions_s3 |
+
+## Wat Nextcloud heeft overgenomen of bevestigd
+
+- De fout in het verwijderen van mappen op S3 staat bij Nextcloud als te ontwikkelen bug (issue 67573), gemeld door een maintainer naar aanleiding van onze tests.
+- Een opslag mag een verwijdering weigeren met een reden die de gebruiker bereikt (`ForbiddenException`). Daarop bouwt de proof of concept van D2.
+- De schema-API (PR 66355) is het fundament voor metagegevens; een gebruikersinterface laat Nextcloud aan integratie-apps zoals archiefmeta.
+
+## Openstaande punten
+
+| Punt | Stand |
+| --- | --- |
+| Een getypeerde weigering in de kern, met reden en gebeurtenis voor logging (66498) | Nextcloud wil eerst overeenstemming over het ontwerp |
+| Eén identificatie per record over versies heen, naast de hash-identiteit (66499) | Gevraagd, nog geen antwoord. D5 laat zien dat het in een app kan |
+| Een lijsttype in de metadata-API (66355) | Gesteund door twee ontwikkelaars van Nextcloud, nog niet in de PR |
+| Een geweigerde wijziging van metagegevens geeft HTTP 500 in plaats van 403 (issue 43351) | Gevraagd bij PR 66355 |
+| Verwijderen zonder versie-ID op S3 met Object Lock: Nextcloud meldt succes terwijl de opslag het object houdt | Beschreven in 66498 |
+
+## Planning richting de februari-release
+
+Nextcloud 36 staat gepland voor 17 februari 2027. De metadata-API (PR 66355) is aan die release gekoppeld. De oplossing voor issue 67573 kan als bugfix ook in onderhoudsreleases landen. Voor de getypeerde weigering en de identificatie per record is nog geen release bekend.
+
+## Restpunten
+
+Deze punten liggen buiten de invloed van dit project en zijn met de opdrachtgever als benoemd restpunt afgesproken:
+
+- Schriftelijke afspraken met Nextcloud over beheer en onderhoud van de bijdragen.
+- Schriftelijke afspraken over de afbakening van het SLA-programma.
+- Welke twee core-wijzigingen Nextcloud in Berlijn heeft toegezegd.
+- De afstemming met de gemeente Ede.
+
+De opdrachtgever bereidt hiervoor een bespreking met de directie van Nextcloud voor, begin 2027.
+
+</div>
