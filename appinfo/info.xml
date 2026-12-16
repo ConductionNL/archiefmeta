@@ -28,6 +28,9 @@ Fields follow MDTO, the Dutch metadata standard for durable government informati
 	<website>https://github.com/ConductionNL/archiefmeta</website>
 	<bugs>https://github.com/ConductionNL/archiefmeta/issues</bugs>
 	<repository type="git">https://github.com/ConductionNL/archiefmeta.git</repository>
+	<types>
+		<filesystem/>
+	</types>
 	<dependencies>
 		<php min-version="8.2"/>
 		<nextcloud min-version="34" max-version="36"/>

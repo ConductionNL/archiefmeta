@@ -8,7 +8,7 @@ description: Ontwerp voor een verwijdering die de opslaglaag weigert, op basis v
 
 # D2 Ontwerp: de opslag weigert, Nextcloud meldt het
 
-Stand: 18 november 2026. Dit ontwerp is de start van deliverable D2. Het bouwt op [de testresultaten met S3 Object Lock](../evidence/s3-object-lock-deletes.md) en op keuze (a) uit [D1](./d1-analyse.mdx).
+Stand: 16 december 2026. Dit ontwerp was de start van deliverable D2; de sectie [Wat we gebouwd hebben](#wat-we-gebouwd-hebben) beschrijft de proof of concept. Het bouwt op [de testresultaten met S3 Object Lock](../evidence/s3-object-lock-deletes.md) en op keuze (a) uit [D1](./d1-analyse.mdx).
 
 ## Wat de tests laten zien
 
@@ -54,8 +54,22 @@ Na een vernietigingsbesluit mag een object wel weg. Dat vraagt governance-modus 
 - MinIO en Ceph RGW. Ceph RGW is de referentie, omdat de gebruikte MinIO-build niet meer te downloaden is.
 - Per scenario: wat Nextcloud antwoordt, wat de bucket daarna bevat, en wat er gelogd is.
 
-## Volgende stap
+## Wat we gebouwd hebben
 
-Na de bevestiging van keuze (a) stemmen we dit ontwerp af met Nextcloud. Daarna bouwen we de wijziging in core als pull request.
+Keuze (a) is bevestigd. Een beheerder van Nextcloud bevestigde op 3 december 2026 (nextcloud/server#66498) dat een storage wrapper al kan weigeren met `OCP\Files\ForbiddenException`, en dat die melding bij WebDAV-clients aankomt. Daarom zit de proof of concept in de app Archive metadata, zonder wijziging in core. Hij staat standaard uit; de beheerder zet hem aan met `storage_lock_enabled`.
+
+- **Een verwijdering tijdens een bewaartermijn wordt geweigerd.** Een storage wrapper om S3-opslag (primaire objectopslag en externe S3-opslag) vraagt vóór elke verwijdering de retentie en de legal hold van de huidige versie op. Dat geldt voor een bestand, een map, de verplaatsing naar de prullenbak en een hernoeming op externe opslag. Staat er een slot op, dan krijgt de gebruiker HTTP 403 met de reden en de datum. Een map wordt geweigerd als één object erin vergrendeld is, en dan verdwijnt er niets. Kan de opslag niet gevraagd worden, dan weigert Nextcloud ook. Bestanden zonder slot werken zoals altijd. Dit is route 1a; de prullenbak maakt geen kopie buiten het slot (stap 4).
+- **Vernietigen na een besluit.** Een vernietigingsbesluit wordt met occ geregistreerd: kenmerk, datum, wie het nam en de record-ID's ([D5](../record-id.md)). Een overzicht is alleen-lezen. Bij uitvoeren verwijdert Nextcloud elke versie van het object met een apart opslagaccount dat de governance-retentie mag omzeilen, en haalt het bestand zonder prullenbak uit Nextcloud. In compliance-modus of onder legal hold weigert de vernietiging, met de reden en de datum. Nooit meer dan het besluit noemt.
+- **Logging.** Elke weigering, elk geregistreerd besluit en elke vernietiging staat in het Nextcloud-log en, als admin_audit aan staat, in het auditlog: record-ID, pad, opslag, gebruiker, modus, bewaardatum of legal hold, en het kenmerk van het besluit.
+
+Beide scenario's zijn getest met unittests en met een integratietest tegen een echte Nextcloud op MinIO met Object Lock, in governance- en compliance-modus. Het bewijs staat in [D2 acceptatie](../evidence/d2-acceptance.md); de handleiding in [Opslagslot en vernietiging](../guide/storage-lock.md).
+
+## Wat upstream blijft
+
+- Fouten per object lezen bij het verwijderen van een map in core (stap 2). De wrapper vraagt vooraf, dus de proof of concept heeft dat niet nodig, maar een weigering door een bucketpolicy blijft in core onzichtbaar.
+- Een getypeerde weigering in core, zodat een opslag zelf kan zeggen waarom hij weigert (route 1b met een nette melding, stap 3).
+- De melding in files_versions_s3 (HTTP 500 in plaats van "niet toegestaan").
+
+Die onderwerpen bespreken we met Nextcloud. Ze zijn geen onderdeel van deze proof of concept.
 
 </div>
