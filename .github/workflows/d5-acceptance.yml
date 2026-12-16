@@ -148,7 +148,7 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p /tmp/pw && (cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright-core@1.49.1 >/dev/null)
-          NC_URL=http://127.0.0.1:8080 NC_USER=admin PLAYWRIGHT=/tmp/pw/node_modules/playwright-core CHROME=/usr/bin/google-chrome \
+          NC_URL=http://127.0.0.1:8080/index.php NC_USER=admin PLAYWRIGHT=/tmp/pw/node_modules/playwright-core CHROME=/usr/bin/google-chrome \
             node archiefmeta/tests/Integration/record-id-screenshot.cjs evidence $(cat evidence/screenshot-targets)
 
       - name: Evidence to the job summary
