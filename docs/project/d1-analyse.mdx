@@ -8,7 +8,7 @@ description: Toewijzing van de zes verzoeken voor archiefwaardige opslag in Next
 
 # D1 Analyse en toewijzing
 
-Stand: 18 november 2026, aangevuld na de eerste beoordeling door de opdrachtgever. Deze notitie is deliverable D1 van iteratie 1 van archiefwaardige opslag in Nextcloud, gefinancierd door het programma Common Ground van VNG.
+Stand: 16 december 2026, aangevuld met de overlap met de Governance-app. Deze notitie is deliverable D1 van iteratie 1 van archiefwaardige opslag in Nextcloud, gefinancierd door het programma Common Ground van VNG.
 
 ## Samenvatting
 
@@ -99,7 +99,27 @@ Getest op 19 november 2026, Nextcloud 35.0.3 met Ceph RGW en Object Lock: de ver
 - De opslag kent geen bedrijfsregels. Het register bepaalt de datum, de opslag handhaaft die alleen.
 - Van core vragen we weinig: een weigering van de opslag respecteren, en geen succes melden als er niets is verwijderd.
 
-VNG bevestigt dit bij het stuurmoment na D1. Daarna leggen we het samen met Nextcloud vast, voordat D2 start.
+De Product Owner heeft keuze (a) op 16 december 2026 bevestigd; de schriftelijke bevestiging van de opdrachtgever volgt. Het vastleggen met Nextcloud hoort bij de restpunten van D4.
+
+## Overlap met de Governance-app
+
+Nextcloud wijst bestuurde verwijdering toe aan zijn Governance-app: retentie- en bewaarlabels en legal hold, afgedwongen in de permissielaag van Nextcloud. Deze iteratie legt de handhaving in de opslaglaag (keuze a). De twee overlappen deels en vullen elkaar aan.
+
+| Functie | Governance-app | Deze iteratie |
+| --- | --- | --- |
+| Bewaartermijn bepalen | Labels in Nextcloud | Het objectenregister (keuze b); in de proof of concept het slot op het object |
+| Verwijdering tegenhouden | In de permissielaag van Nextcloud | In de opslag (Object Lock); Nextcloud volgt de weigering en meldt de reden |
+| Legal hold | Een label in Nextcloud | Legal hold op het object in de opslag |
+| Vernietigen na een besluit | Onbekend | Een geregistreerd besluit en een apart opslagaccount dat de bewaartermijn mag opheffen |
+| Gegevens tonen | Labels | Archiefgegevens alleen-lezen met bron (D3) |
+| Identificatie | Onbekend | Een identificatie per record die met het object meereist (D5) |
+
+**Waar ze elkaar aanvullen.** Governance is het eerste filter: labels en één ervaring voor de gebruiker. De opslag is het slot: wat zij weigert, kan geen app, beheerder of script omzeilen, ook niet buiten Nextcloud om. Wie Governance gebruikt, heeft de opslaglaag nog steeds nodig voor archiefwaardige objecten. Wie geen Governance gebruikt, heeft met de opslaglaag nog steeds een slot dat de bewaartermijn afdwingt.
+
+**Waar ze botsen.** Twee bronnen voor dezelfde termijn kunnen uit elkaar lopen. Daarom kiest D1 het objectenregister als enige bron (keuze b): Governance en de opslag volgen allebei het register.
+
+**Wat we niet weten.** De Governance-app is niet openbaar beschikbaar om zelf te onderzoeken. Deze vergelijking steunt op wat Nextcloud ons erover vertelde. Of de functies voor retentie en legal hold beschikbaar zijn zonder abonnement (keuze d), bespreken VNG en Nextcloud rechtstreeks.
+
 
 ## Afwijking van verzoek 3 en de keuzes (b) en (c)
 
@@ -151,18 +171,17 @@ Bestaande apps voor metagegevens en dossierbeheer op Nextcloud beschrijven archi
 
 ## Open punten
 
-- [ ] Bevestiging door VNG van keuze (a), zoals hierboven voorgesteld, bij het stuurmoment na D1.
-- [ ] Is Nextcloud Governance, of het deel voor retentie en legal hold, beschikbaar zonder abonnement?
+- [x] Keuze (a) bevestigd door de Product Owner (16 december 2026); schriftelijke bevestiging van de opdrachtgever volgt.
+- [ ] Is Nextcloud Governance, of het deel voor retentie en legal hold, beschikbaar zonder abonnement? Dat bespreken VNG en Nextcloud rechtstreeks.
 - [ ] Geeft de hash-identiteit van Nextcloud ook een identificatie per record over versies heen?
-- [ ] Welke twee core-wijzigingen heeft Nextcloud in Berlijn toegezegd? Gevraagd aan Nextcloud om dat schriftelijk te bevestigen.
-- [ ] Afstemming met de gemeente Ede.
+- [ ] Welke twee core-wijzigingen heeft Nextcloud in Berlijn toegezegd? Restpunt onder D4.
+- [ ] Afstemming met de gemeente Ede. Restpunt onder D4.
 
 **Planning.**
 
-- D1: beoordeling na deze aanvulling en de twee open punten over Berlijn en Ede. Na D1 volgt het stuurmoment met VNG, waar we de verdeling over D2 tot en met D6 bevestigen.
-- D3: afronding direct na de demonstratie, die bij het criterium hoort.
-- D2 en D5: 11 december. D4 en D6: 18 december.
-- D4 vraagt een verslag van de afspraken met Nextcloud, een schriftelijke planning richting februari, een afspraak over beheer en SLA, en de core-wijzigingen voor D2 en D5.
+- D1 en D3 zijn geaccepteerd. Deze aanvulling over Governance rondt D1 af.
+- D2, D5 en D6: afronding in december 2026.
+- D4: het [verslag van de afstemming met Nextcloud](./d4-verslag.mdx), met de schriftelijke afspraken over beheer, onderhoud en SLA als benoemd restpunt voor begin 2027.
 
 Het grootste risico blijft dat Nextcloud de februari-release verschuift. Daarom accepteren we D4 op indiening en afstemming, zoals de opdracht voorschrijft.
 
