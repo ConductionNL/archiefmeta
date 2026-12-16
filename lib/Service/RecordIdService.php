@@ -73,11 +73,12 @@ class RecordIdService {
 	 * Makes sure a file has a record ID and that its storage carries it.
 	 *
 	 * Called after a write, move or copy. For a copy, give the source so the new
-	 * record notes where it came from.
+	 * record notes where it came from. For a move that gave the file a new file ID
+	 * (a move across storages), give the old file ID so the record moves along.
 	 *
 	 * @return RecordLink|null null for folders and files without an ID
 	 */
-	public function ensure(Node $node, ?Node $copiedFrom = null): ?RecordLink {
+	public function ensure(Node $node, ?Node $copiedFrom = null, ?int $movedFrom = null): ?RecordLink {
 		if (!$node instanceof File || $node->getId() <= 0) {
 			return null;
 		}
@@ -86,9 +87,20 @@ class RecordIdService {
 		[$tagged, $readable] = $this->readTag($location);
 
 		$link = $this->mapper->findByFileId($fileId);
+		if ($link === null && $movedFrom !== null && $movedFrom !== $fileId) {
+			$link = $this->followMove($movedFrom, $fileId);
+		}
 		if ($link === null) {
 			$link = $this->linkFor($fileId, $tagged, $copiedFrom !== null)
 				?? $this->newLink($fileId, $this->sourceRecordOf($copiedFrom) ?? $tagged);
+			if (isset($this->unsaved[$link])) {
+				$this->logger->info('archiefmeta: record {record} assigned to file {fileId}', [
+					'record' => $link->getRecordId(),
+					'recordId' => $link->getRecordId(),
+					'fileId' => $fileId,
+					'copiedFrom' => $link->getCopiedFrom(),
+				]);
+			}
 		}
 
 		$where = $this->mapper->locationOf($fileId);
@@ -259,6 +271,29 @@ class RecordIdService {
 		$existing->setRelinkedAt($this->timeFactory->getTime());
 		$existing->setFileId($fileId);
 		return $existing;
+	}
+
+	/**
+	 * The record of a file that a move across storages gave a new file ID.
+	 *
+	 * Nextcloud moves across storages as a copy plus a delete, so the file arrives
+	 * with a new file ID. Unlike a real copy, it keeps its record.
+	 */
+	private function followMove(int $movedFrom, int $fileId): ?RecordLink {
+		$link = $this->mapper->findByFileId($movedFrom);
+		if ($link === null) {
+			return null;
+		}
+		$this->logger->info('archiefmeta: record {record} moves with its file from file {old} to file {new} (move across storages)', [
+			'record' => $link->getRecordId(),
+			'recordId' => $link->getRecordId(),
+			'old' => $movedFrom,
+			'new' => $fileId,
+		]);
+		$link->setRelinkedFrom($movedFrom);
+		$link->setRelinkedAt($this->timeFactory->getTime());
+		$link->setFileId($fileId);
+		return $link;
 	}
 
 	private function newLink(int $fileId, ?string $copiedFrom, ?string $recordId = null): RecordLink {

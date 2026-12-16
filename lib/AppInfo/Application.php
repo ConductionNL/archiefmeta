@@ -27,6 +27,7 @@ use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\Cache\CacheEntryInsertedEvent;
 use OCP\Files\Cache\CacheEntryRemovedEvent;
+use OCP\Files\Events\Node\BeforeNodeRenamedEvent;
 use OCP\Files\Events\Node\NodeCopiedEvent;
 use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Events\Node\NodeWrittenEvent;
@@ -62,6 +63,7 @@ class Application extends App implements IBootstrap {
 
 		$context->registerEventListener(NodeWrittenEvent::class, RefreshOnWrite::class);
 		$context->registerEventListener(NodeCopiedEvent::class, RefreshOnWrite::class);
+		$context->registerEventListener(BeforeNodeRenamedEvent::class, RefreshOnWrite::class);
 		$context->registerEventListener(NodeRenamedEvent::class, RefreshOnWrite::class);
 		$context->registerEventListener(CacheEntryInsertedEvent::class, RelinkOnCacheChange::class);
 		$context->registerEventListener(CacheEntryRemovedEvent::class, RelinkOnCacheChange::class);

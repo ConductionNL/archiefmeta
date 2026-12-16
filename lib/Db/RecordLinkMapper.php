@@ -35,6 +35,21 @@ class RecordLinkMapper extends QBMapper {
 		return $this->findOrNull($qb);
 	}
 
+	/**
+	 * A page of all records, in ID order.
+	 *
+	 * @return list<RecordLink>
+	 */
+	public function findPage(int $offset, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from(self::TABLE)
+			->orderBy('id', 'ASC')
+			->setFirstResult($offset)
+			->setMaxResults($limit);
+		return $this->findEntities($qb);
+	}
+
 	public function findByFileId(int $fileId): ?RecordLink {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')

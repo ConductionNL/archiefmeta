@@ -14,6 +14,7 @@ use OCA\ArchiefMeta\Listener\RefreshOnWrite;
 use OCA\ArchiefMeta\Listener\RelinkOnCacheChange;
 use OCA\ArchiefMeta\Repair\RegisterMetadataFields;
 use OCA\ArchiefMeta\Service\MetadataRefresher;
+use OCA\ArchiefMeta\Service\MoveTracker;
 use OCA\ArchiefMeta\Service\RecordIdService;
 use OCA\ArchiefMeta\Storage\IMetadataStore;
 use OCP\EventDispatcher\Event;
@@ -43,7 +44,7 @@ class ListenersTest extends TestCase {
 			$refreshed[] = $file;
 			return [];
 		});
-		$listener = new RefreshOnWrite($refresher, $this->createMock(RecordIdService::class), $this->createMock(LoggerInterface::class));
+		$listener = new RefreshOnWrite($refresher, $this->createMock(RecordIdService::class), $this->createMock(LoggerInterface::class), new MoveTracker());
 
 		$listener->handle(new NodeWrittenEvent($written));
 		$listener->handle(new NodeCopiedEvent($this->createMock(File::class), $copied));
@@ -69,7 +70,7 @@ class ListenersTest extends TestCase {
 			$order[] = ['refresh', $file, null];
 			return [];
 		});
-		$listener = new RefreshOnWrite($refresher, $recordIds, $this->createMock(LoggerInterface::class));
+		$listener = new RefreshOnWrite($refresher, $recordIds, $this->createMock(LoggerInterface::class), new MoveTracker());
 
 		$listener->handle(new NodeWrittenEvent($written));
 		$listener->handle(new NodeCopiedEvent($source, $copied));
@@ -90,7 +91,7 @@ class ListenersTest extends TestCase {
 		$logger = $this->createMock(LoggerInterface::class);
 		$logger->expects($this->once())->method('warning');
 
-		(new RefreshOnWrite($refresher, $recordIds, $logger))->handle(new NodeWrittenEvent($this->createMock(File::class)));
+		(new RefreshOnWrite($refresher, $recordIds, $logger, new MoveTracker()))->handle(new NodeWrittenEvent($this->createMock(File::class)));
 	}
 
 	public function testCacheInsertOfAFileTriesToRelink(): void {
@@ -103,7 +104,7 @@ class ListenersTest extends TestCase {
 		$recordIds = $this->createMock(RecordIdService::class);
 		$recordIds->expects($this->once())->method('relinkInserted')->with($storage, 'folderG/g1.txt', 111);
 		$recordIds->expects($this->once())->method('handleRemoved')->with($storage, 'folderG/g1.txt', 107, 4);
-		$listener = new RelinkOnCacheChange($recordIds, $this->createMock(LoggerInterface::class));
+		$listener = new RelinkOnCacheChange($recordIds, $this->createMock(LoggerInterface::class), new MoveTracker());
 
 		$listener->handle(new CacheEntryInsertedEvent($storage, 'folderG/g1.txt', 111, 4));
 		$listener->handle(new CacheEntryInsertedEvent($storage, 'folderG', 110, 4));
@@ -117,7 +118,7 @@ class ListenersTest extends TestCase {
 		$logger = $this->createMock(LoggerInterface::class);
 		$logger->expects($this->once())->method('warning');
 
-		(new RelinkOnCacheChange($this->createMock(RecordIdService::class), $logger))->handle(new CacheEntryInsertedEvent($storage, 'a.txt', 1, 4));
+		(new RelinkOnCacheChange($this->createMock(RecordIdService::class), $logger, new MoveTracker()))->handle(new CacheEntryInsertedEvent($storage, 'a.txt', 1, 4));
 	}
 
 	public function testFailureNeverBlocksTheFileOperation(): void {
@@ -126,7 +127,7 @@ class ListenersTest extends TestCase {
 		$logger = $this->createMock(LoggerInterface::class);
 		$logger->expects($this->once())->method('warning');
 
-		(new RefreshOnWrite($refresher, $this->createMock(RecordIdService::class), $logger))->handle(new NodeWrittenEvent($this->createMock(File::class)));
+		(new RefreshOnWrite($refresher, $this->createMock(RecordIdService::class), $logger, new MoveTracker()))->handle(new NodeWrittenEvent($this->createMock(File::class)));
 	}
 
 	public function testRepairStepRegistersFields(): void {

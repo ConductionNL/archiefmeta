@@ -15,6 +15,9 @@ All notable changes to this app are listed here. The format follows [Keep a Chan
 - Destruction decisions: `occ archiefmeta:destruction:register`, `:list` and `:execute`. Carrying out a decision deletes every version of the covered records with a separate storage account that may bypass GOVERNANCE retention, and refuses COMPLIANCE mode and legal hold.
 - Every refusal, decision and destruction is logged with the record ID, and sent to the audit log.
 - The app now loads as a filesystem app, so the storage wrapper is in place before the filesystem is set up.
+- Moves across storages keep the record ID: files that changed storage are tagged again on the new object, and the record follows a file whose move gave it a new file ID, also for every file in a moved folder.
+- A durable reference from outside Nextcloud: `/apps/archiefmeta/r/<record-id>` redirects to the current file, and the standalone resolver in `resolver/` redirects `/r/<record-id>` to the Nextcloud that holds the record. The app feeds it every 15 minutes or with `occ archiefmeta:resolver:export`; it can also rebuild its index from the bucket tags alone.
+- Log lines about a record (assigned, moved, resolved) carry the record ID.
 
 ## 0.2.0 - unreleased
 
