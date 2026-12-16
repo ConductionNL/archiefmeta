@@ -19,7 +19,7 @@ Evidence for deliverable D2 ([design, Dutch](../project/d2-ontwerp.mdx); [admin 
 - Locks are set with the aws CLI (`put-object-retention`, `put-object-legal-hold`), retain-until `2031-03-01T00:00:00Z`. Bucket listings are `list-object-versions` for the object's key.
 - WebDAV as the user `admin` with curl. Statuses and messages are as Nextcloud returned them.
 
-Green run: [https://github.com/ConductionNL/archiefmeta/actions/runs/49835085013](https://github.com/ConductionNL/archiefmeta/actions/runs/49835085013) (both jobs passed). The full evidence is in the job summary and in the `d2-evidence-stable34` and `d2-evidence-stable35` artifacts.
+Green run: [https://github.com/ConductionNL/archiefmeta/actions/runs/49836198804](https://github.com/ConductionNL/archiefmeta/actions/runs/49836198804) (both jobs passed). The full evidence is in the job summary and in the `d2-evidence-stable34` and `d2-evidence-stable35` artifacts.
 
 ## Result
 
@@ -49,7 +49,7 @@ Object `urn:oid:11` in `nc-primary` locked GOVERNANCE until 2031-03-01T00:00:00Z
     "Versions": [
         {
             "Key": "urn:oid:11",
-            "VersionId": "3b219136-1a84-4431-b26d-ac3c5f10924c",
+            "VersionId": "62f55ed3-f0d4-4f5b-9a0f-3caf4407d2fd",
             "IsLatest": true
         }
     ],
@@ -62,7 +62,7 @@ Object `urn:oid:11` in `nc-primary` locked GOVERNANCE until 2031-03-01T00:00:00Z
     "Versions": [
         {
             "Key": "urn:oid:11",
-            "VersionId": "3b219136-1a84-4431-b26d-ac3c5f10924c",
+            "VersionId": "62f55ed3-f0d4-4f5b-9a0f-3caf4407d2fd",
             "IsLatest": true
         }
     ],
@@ -82,7 +82,7 @@ PASS: 1b refused under legal hold
     "Versions": [
         {
             "Key": "urn:oid:14",
-            "VersionId": "e69e74f9-54d4-470f-9591-a4e9c489e148",
+            "VersionId": "bc6908cf-7978-488b-a4fc-ef09a0d9d4e0",
             "IsLatest": true
         }
     ],
@@ -92,7 +92,7 @@ PASS: 1b refused under legal hold
     "Versions": [
         {
             "Key": "urn:oid:15",
-            "VersionId": "d40ab448-cd2d-41b1-86e2-9def485a28d9",
+            "VersionId": "1da0894a-b143-412b-b0f3-d986dddd3146",
             "IsLatest": true
         }
     ],
@@ -112,7 +112,7 @@ Before:
     "Versions": [
         {
             "Key": "compliance.txt",
-            "VersionId": "2b9ca78b-40ef-44ac-8a1b-f2050ee167b2",
+            "VersionId": "ed767203-fc8c-47ea-bac1-c6c1d3b1de72",
             "IsLatest": true
         }
     ],
@@ -126,7 +126,7 @@ Before:
     "Versions": [
         {
             "Key": "compliance.txt",
-            "VersionId": "2b9ca78b-40ef-44ac-8a1b-f2050ee167b2",
+            "VersionId": "ed767203-fc8c-47ea-bac1-c6c1d3b1de72",
             "IsLatest": true
         }
     ],
@@ -137,27 +137,27 @@ PASS: 1e external mount refuses delete and rename, object untouched
 
 #### Log lines (scenario 1)
 ```text
-archiefmeta deletion-refused: locked-governance.txt is protected by the storage until March 1, 2031 and cannot be deleted {"event":"deletion-refused","recordId":"01a27f81-8ec9-7e4d-b20b-aa55e58c6de4","path":"files/locked-governance.txt","requestedPath":"files/locked-governance.txt","operation":"delete","storage":"object::user:admin","user":"admin","fileId":11,"error":null,"mode":"GOVERNANCE","retainUntil":"2031-03-01T00:00:00Z","legalHold":false,"versionId":null}
-archiefmeta deletion-refused: held.txt is under legal hold and cannot be deleted {"event":"deletion-refused","recordId":"01a27f81-9c75-772a-b4e1-2518d82e6dcc","path":"files/held.txt","requestedPath":"files/held.txt","operation":"delete","storage":"object::user:admin","user":"admin","fileId":12,"error":null,"mode":null,"retainUntil":null,"legalHold":true,"versionId":null}
-archiefmeta deletion-refused: locked.txt is protected by the storage until March 1, 2031 and cannot be deleted {"event":"deletion-refused","recordId":"01a27f81-a3fa-76f7-9d81-69c1e77d4650","path":"files/dossier/locked.txt","requestedPath":"files/dossier","operation":"delete","storage":"object::user:admin","user":"admin","fileId":15,"error":null,"mode":"GOVERNANCE","retainUntil":"2031-03-01T00:00:00Z","legalHold":false,"versionId":null}
-archiefmeta deletion-refused: compliance.txt is protected by the storage until March 1, 2031 and cannot be deleted {"event":"deletion-refused","recordId":"01a27f81-b603-76c4-8c26-87170197fe67","path":"compliance.txt","requestedPath":"compliance.txt","operation":"delete","storage":"amazon::external::f3d860eaf146d5fb3f24142cd94ca4cf","user":"admin","fileId":21,"error":null,"mode":"COMPLIANCE","retainUntil":"2031-03-01T00:00:00Z","legalHold":false,"versionId":null}
-archiefmeta deletion-refused: compliance.txt is protected by the storage until March 1, 2031 and cannot be deleted {"event":"deletion-refused","recordId":"01a27f81-b603-76c4-8c26-87170197fe67","path":"compliance.txt","requestedPath":"compliance.txt","operation":"rename","storage":"amazon::external::f3d860eaf146d5fb3f24142cd94ca4cf","user":"admin","fileId":21,"error":null,"mode":"COMPLIANCE","retainUntil":"2031-03-01T00:00:00Z","legalHold":false,"versionId":null}
+archiefmeta deletion-refused: locked-governance.txt is protected by the storage until March 1, 2031 and cannot be deleted {"event":"deletion-refused","recordId":"01a27f85-97ca-7e88-b9e7-193587630a90","path":"files/locked-governance.txt","requestedPath":"files/locked-governance.txt","operation":"delete","storage":"object::user:admin","user":"admin","fileId":11,"error":null,"mode":"GOVERNANCE","retainUntil":"2031-03-01T00:00:00Z","legalHold":false,"versionId":null}
+archiefmeta deletion-refused: held.txt is under legal hold and cannot be deleted {"event":"deletion-refused","recordId":"01a27f85-a4bc-7882-b9d5-9e81debd1310","path":"files/held.txt","requestedPath":"files/held.txt","operation":"delete","storage":"object::user:admin","user":"admin","fileId":12,"error":null,"mode":null,"retainUntil":null,"legalHold":true,"versionId":null}
+archiefmeta deletion-refused: locked.txt is protected by the storage until March 1, 2031 and cannot be deleted {"event":"deletion-refused","recordId":"01a27f85-aa91-7551-bb8d-50fbef133ff1","path":"files/dossier/locked.txt","requestedPath":"files/dossier","operation":"delete","storage":"object::user:admin","user":"admin","fileId":15,"error":null,"mode":"GOVERNANCE","retainUntil":"2031-03-01T00:00:00Z","legalHold":false,"versionId":null}
+archiefmeta deletion-refused: compliance.txt is protected by the storage until March 1, 2031 and cannot be deleted {"event":"deletion-refused","recordId":"01a27f85-b7fd-71b4-a0f0-5438cc607127","path":"compliance.txt","requestedPath":"compliance.txt","operation":"delete","storage":"amazon::external::f3d860eaf146d5fb3f24142cd94ca4cf","user":"admin","fileId":21,"error":null,"mode":"COMPLIANCE","retainUntil":"2031-03-01T00:00:00Z","legalHold":false,"versionId":null}
+archiefmeta deletion-refused: compliance.txt is protected by the storage until March 1, 2031 and cannot be deleted {"event":"deletion-refused","recordId":"01a27f85-b7fd-71b4-a0f0-5438cc607127","path":"compliance.txt","requestedPath":"compliance.txt","operation":"rename","storage":"amazon::external::f3d860eaf146d5fb3f24142cd94ca4cf","user":"admin","fileId":21,"error":null,"mode":"COMPLIANCE","retainUntil":"2031-03-01T00:00:00Z","legalHold":false,"versionId":null}
 ```
 ### Scenario 2: a deletion after a registered destruction decision is carried out
 
 #### 2a. GOVERNANCE retention, destruction decision carried out
-Record `01a27f81-c450-7538-98e1-238f6111a58a`, object `urn:oid:22`. Before:
+Record `01a27f85-c28d-798e-82a9-ab30172345b3`, object `urn:oid:22`. Before:
 ```text
 {
     "Versions": [
         {
             "Key": "urn:oid:22",
-            "VersionId": "a167f340-873f-4ac2-8ef8-d9f357156e1f",
+            "VersionId": "fe8bff73-a3c4-4af0-80d7-286ede1ef20f",
             "IsLatest": true
         },
         {
             "Key": "urn:oid:22",
-            "VersionId": "df668057-fbef-467d-ad6b-852779e0c6bc",
+            "VersionId": "ca0b5f9b-c118-4b32-bd22-ed57343066b0",
             "IsLatest": false
         }
     ],
@@ -165,12 +165,12 @@ Record `01a27f81-c450-7538-98e1-238f6111a58a`, object `urn:oid:22`. Before:
 }
 ```
 ```text
-$ occ archiefmeta:destruction:register VB-2026-001 --date=2026-12-01 --decided-by='Gemeentesecretaris' 01a27f81-c450-7538-98e1-238f6111a58a
+$ occ archiefmeta:destruction:register VB-2026-001 --date=2026-12-01 --decided-by='Gemeentesecretaris' 01a27f85-c28d-798e-82a9-ab30172345b3
 Registered destruction decision VB-2026-001 for 1 record(s)
 ```
 ```text
 $ occ archiefmeta:destruction:execute VB-2026-001
-01a27f81-c450-7538-98e1-238f6111a58a  destroyed  every version of the object is deleted (2 versions deleted)
+01a27f85-c28d-798e-82a9-ab30172345b3  destroyed  every version of the object is deleted (2 versions deleted)
 (exit 0)
 ```
 After:
@@ -185,7 +185,7 @@ PASS: 2a destroyed: every version gone from the bucket, file gone from Nextcloud
 #### 2b. COMPLIANCE retention: destruction refused
 ```text
 $ occ archiefmeta:destruction:execute VB-2026-002
-01a27f81-d67b-7e2e-912d-25efb07008a2  refused  the object is in COMPLIANCE mode until 2031-03-01T00:00:00Z (0 versions deleted)
+01a27f85-d0a7-7473-bc3c-810797de8448  refused  the object is in COMPLIANCE mode until 2031-03-01T00:00:00Z (0 versions deleted)
 (exit 1)
 ```
 ```text
@@ -193,7 +193,7 @@ $ occ archiefmeta:destruction:execute VB-2026-002
     "Versions": [
         {
             "Key": "urn:oid:26",
-            "VersionId": "caad5f38-c4ed-429e-b74e-d3c8eece850d",
+            "VersionId": "8131f4e6-cc8b-43a5-bed8-3a374bc5c841",
             "IsLatest": true
         }
     ],
@@ -205,24 +205,24 @@ PASS: 2b refused with the retain-until date, object and file kept
 #### 2c. Legal hold: destruction refused
 ```text
 $ occ archiefmeta:destruction:execute VB-2026-003
-01a27f81-e44b-7134-8975-5e3154b6bc39  refused  the object is under legal hold (0 versions deleted)
+01a27f85-db09-7f80-8e39-15108265b67b  refused  the object is under legal hold (0 versions deleted)
 (exit 1)
 ```
 PASS: 2c refused under legal hold, file kept
 
 #### Registered decisions (read-only listing)
 ```text
-VB-2026-001  2026-12-01  Gemeentesecretaris  1 record(s)  carried out 2026-12-16T15:39:03+00:00
-VB-2026-002  2026-12-02  Gemeentesecretaris  1 record(s)  carried out 2026-12-16T15:39:06+00:00
-VB-2026-003  2026-12-03  Gemeentesecretaris  1 record(s)  carried out 2026-12-16T15:39:10+00:00
+VB-2026-001  2026-12-01  Gemeentesecretaris  1 record(s)  last run 2026-12-16T15:43:24+00:00
+VB-2026-002  2026-12-02  Gemeentesecretaris  1 record(s)  last run 2026-12-16T15:43:27+00:00
+VB-2026-003  2026-12-03  Gemeentesecretaris  1 record(s)  last run 2026-12-16T15:43:29+00:00
 ```
 #### Log lines (scenario 2)
 ```text
-archiefmeta destruction-decision-registered: destruction decision VB-2026-001 registered {"event":"destruction-decision-registered","decision":"VB-2026-001","decidedOn":"2026-12-01","decidedBy":"Gemeentesecretaris","recordIds":["01a27f81-c450-7538-98e1-238f6111a58a"],"user":"admin"}
-archiefmeta destruction-carried-out: every version of the object is deleted {"event":"destruction-carried-out","recordId":"01a27f81-c450-7538-98e1-238f6111a58a","decision":"VB-2026-001","user":"admin","path":"/admin/files/destroy-me.txt","storage":"object::user:admin","bucket":"nc-primary","key":"urn:oid:22","versionsDeleted":2}
-archiefmeta destruction-decision-registered: destruction decision VB-2026-002 registered {"event":"destruction-decision-registered","decision":"VB-2026-002","decidedOn":"2026-12-02","decidedBy":"Gemeentesecretaris","recordIds":["01a27f81-d67b-7e2e-912d-25efb07008a2"],"user":"occ"}
-archiefmeta destruction-refused: the object is in COMPLIANCE mode until 2031-03-01T00:00:00Z {"event":"destruction-refused","recordId":"01a27f81-d67b-7e2e-912d-25efb07008a2","decision":"VB-2026-002","user":"admin","path":"/admin/files/compliance-record.txt","storage":"object::user:admin","bucket":"nc-primary","key":"urn:oid:26","mode":"COMPLIANCE","retainUntil":"2031-03-01T00:00:00Z","legalHold":false,"versionId":"caad5f38-c4ed-429e-b74e-d3c8eece850d"}
-archiefmeta destruction-decision-registered: destruction decision VB-2026-003 registered {"event":"destruction-decision-registered","decision":"VB-2026-003","decidedOn":"2026-12-03","decidedBy":"Gemeentesecretaris","recordIds":["01a27f81-e44b-7134-8975-5e3154b6bc39"],"user":"occ"}
-archiefmeta destruction-refused: the object is under legal hold {"event":"destruction-refused","recordId":"01a27f81-e44b-7134-8975-5e3154b6bc39","decision":"VB-2026-003","user":"admin","path":"/admin/files/held-record.txt","storage":"object::user:admin","bucket":"nc-primary","key":"urn:oid:27","mode":null,"retainUntil":null,"legalHold":true,"versionId":"fb7309b0-13bb-4422-a1c6-8c7bec757364"}
+archiefmeta destruction-decision-registered: destruction decision VB-2026-001 registered {"event":"destruction-decision-registered","decision":"VB-2026-001","decidedOn":"2026-12-01","decidedBy":"Gemeentesecretaris","recordIds":["01a27f85-c28d-798e-82a9-ab30172345b3"],"user":"admin"}
+archiefmeta destruction-carried-out: every version of the object is deleted {"event":"destruction-carried-out","recordId":"01a27f85-c28d-798e-82a9-ab30172345b3","decision":"VB-2026-001","user":"admin","path":"/admin/files/destroy-me.txt","storage":"object::user:admin","bucket":"nc-primary","key":"urn:oid:22","versionsDeleted":2}
+archiefmeta destruction-decision-registered: destruction decision VB-2026-002 registered {"event":"destruction-decision-registered","decision":"VB-2026-002","decidedOn":"2026-12-02","decidedBy":"Gemeentesecretaris","recordIds":["01a27f85-d0a7-7473-bc3c-810797de8448"],"user":"occ"}
+archiefmeta destruction-refused: the object is in COMPLIANCE mode until 2031-03-01T00:00:00Z {"event":"destruction-refused","recordId":"01a27f85-d0a7-7473-bc3c-810797de8448","decision":"VB-2026-002","user":"admin","path":"/admin/files/compliance-record.txt","storage":"object::user:admin","bucket":"nc-primary","key":"urn:oid:26","mode":"COMPLIANCE","retainUntil":"2031-03-01T00:00:00Z","legalHold":false,"versionId":"8131f4e6-cc8b-43a5-bed8-3a374bc5c841"}
+archiefmeta destruction-decision-registered: destruction decision VB-2026-003 registered {"event":"destruction-decision-registered","decision":"VB-2026-003","decidedOn":"2026-12-03","decidedBy":"Gemeentesecretaris","recordIds":["01a27f85-db09-7f80-8e39-15108265b67b"],"user":"occ"}
+archiefmeta destruction-refused: the object is under legal hold {"event":"destruction-refused","recordId":"01a27f85-db09-7f80-8e39-15108265b67b","decision":"VB-2026-003","user":"admin","path":"/admin/files/held-record.txt","storage":"object::user:admin","bucket":"nc-primary","key":"urn:oid:27","mode":null,"retainUntil":null,"legalHold":true,"versionId":"491463c6-67ff-4867-9e93-9513f95b5b26"}
 ```
 ### Result: 8 passed, 0 failed
