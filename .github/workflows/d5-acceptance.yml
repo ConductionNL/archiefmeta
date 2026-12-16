@@ -114,6 +114,8 @@ jobs:
               ],
             ],
             'loglevel' => 1,
+            // The resolver of this test runs on 127.0.0.1; Nextcloud refuses local addresses by default.
+            'allow_local_remote_servers' => true,
           ];
           PHP
           php occ maintenance:install --database sqlite --admin-user admin --admin-pass "$NC_PASS"

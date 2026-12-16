@@ -17,6 +17,7 @@ use OCP\Files\Events\Node\BeforeNodeRenamedEvent;
 use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\Files\Mount\IMountPoint;
 use OCP\Files\NotFoundException;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -34,8 +35,11 @@ class MoveListenerTest extends TestCase {
 		return new RefreshOnWrite($this->createMock(MetadataRefresher::class), $recordIds, $this->createMock(LoggerInterface::class), new MoveTracker());
 	}
 
-	private function file(int $id, string $path): File {
+	private function file(int $id, string $path, string $mount = '/alice/files/'): File {
+		$mountPoint = $this->createMock(IMountPoint::class);
+		$mountPoint->method('getMountPoint')->willReturn($mount);
 		$file = $this->createMock(File::class);
+		$file->method('getMountPoint')->willReturn($mountPoint);
 		$file->method('getId')->willReturn($id);
 		$file->method('getPath')->willReturn($path);
 		$file->method('getName')->willReturn(basename($path));
@@ -50,18 +54,26 @@ class MoveListenerTest extends TestCase {
 		$this->assertSame([[42, 11]], $this->ensured);
 	}
 
-	public function testFilesInAFolderMovedAcrossStoragesPassTheirOldFileIds(): void {
+	public function testFilesInAFolderMovedAcrossStoragesAreFollowed(): void {
 		$listener = $this->listener();
 		$sourceFolder = $this->createMock(Folder::class);
 		$sourceFolder->method('getPath')->willReturn('/alice/files/dossier');
-		$sourceFolder->method('getDirectoryListing')->willReturn([$this->file(11, '/alice/files/dossier/a.pdf'), $this->file(12, '/alice/files/dossier/same.pdf')]);
+		$sourceFolder->method('getDirectoryListing')->willReturn([
+			$this->file(11, '/alice/files/dossier/a.pdf'),
+			$this->file(12, '/alice/files/dossier/kept-id.pdf'),
+			$this->file(13, '/alice/files/dossier/untouched.pdf'),
+		]);
 		$target = $this->createMock(Folder::class);
-		$moved = ['a.pdf' => $this->file(41, '/alice/files/archive/dossier/a.pdf'), 'same.pdf' => $this->file(12, '/alice/files/archive/dossier/same.pdf')];
+		$moved = [
+			'a.pdf' => $this->file(41, '/alice/files/archive/dossier/a.pdf', '/alice/files/archive/'),
+			'kept-id.pdf' => $this->file(12, '/alice/files/archive/dossier/kept-id.pdf', '/alice/files/archive/'),
+			'untouched.pdf' => $this->file(13, '/alice/files/dossier2/untouched.pdf'),
+		];
 		$target->method('get')->willReturnCallback(static fn (string $relative) => $moved[$relative] ?? throw new NotFoundException());
 
 		$listener->handle(new BeforeNodeRenamedEvent($sourceFolder, $target));
 		$listener->handle(new NodeRenamedEvent($sourceFolder, $target));
-		$this->assertSame([[41, 11]], $this->ensured, 'only files whose ID changed');
+		$this->assertSame([[41, 11], [12, 12]], $this->ensured, 'files whose ID or storage changed');
 	}
 
 	public function testAFolderMovedWithinAStorageTouchesNothing(): void {

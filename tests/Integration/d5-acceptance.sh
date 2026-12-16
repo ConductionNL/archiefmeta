@@ -66,6 +66,7 @@ move() { dav MOVE "$1" -H "Destination: $DAV/$2"; }
 location() {
 	local url="$1"
 	shift
+	if [ -z "$url" ]; then STATUS=""; LOCATION=""; return; fi
 	read -r STATUS LOCATION < <(curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$@" "$url")
 }
 
@@ -125,7 +126,7 @@ J1="$(fileid "$EXT_MOUNT/dossier-d5/one.txt")"; J2="$(fileid "$EXT_MOUNT/dossier
 block "MOVE dossier-d5 -> $EXT_MOUNT/dossier-d5: HTTP $STATUS
 one.txt  file $I1 -> $J1  record $R1 -> $N1  tag $(tag_of "$EXT_BUCKET" dossier-d5/one.txt)
 two.txt  file $I2 -> $J2  record $R2 -> $N2  tag $(tag_of "$EXT_BUCKET" dossier-d5/two.txt)"
-check "3b every file in a folder moved across storages keeps its record ID" "$([ -n "$R1" ] && [ "$R1" = "$N1" ] && [ "$R2" = "$N2" ] && [ "$I1" != "$J1" ] && echo 1)"
+check "3b every file in a folder moved across storages keeps its record ID, and the new objects carry it" "$([ -n "$R1" ] && [ "$R1" = "$N1" ] && [ "$R2" = "$N2" ] && [ "$(tag_of "$EXT_BUCKET" dossier-d5/one.txt)" = "$R1" ] && [ "$(tag_of "$EXT_BUCKET" dossier-d5/two.txt)" = "$R2" ] && echo 1)"
 
 log "### A copy is a new record"
 dav COPY journey-final.txt -H "Destination: $DAV/journey-copy.txt"
@@ -177,10 +178,12 @@ check "2c an index rebuilt from the bucket alone resolves the record; an unknown
 log "### A record no file holds any more"
 dav DELETE "$EXT_MOUNT/journey-final.txt"
 DEL="$STATUS"
+# The trash bin keeps the file (and its record) until it is emptied; empty it.
+occ trashbin:cleanup --all-users >/dev/null 2>&1
 occ archiefmeta:resolve "$RID" >/dev/null 2>&1
 occ archiefmeta:resolver:export >/dev/null 2>&1
 location "$RESOLVER_URL/r/$RID"
-log "After DELETE (HTTP $DEL) and an export: \`GET $RESOLVER_URL/r/$RID\` -> HTTP $STATUS"
+log "After DELETE (HTTP $DEL), emptying the trash bin and an export: \`GET $RESOLVER_URL/r/$RID\` -> HTTP $STATUS"
 check "2d a record whose file is gone answers 410" "$([ "$STATUS" = 410 ] && echo 1)"
 location "$RESOLVER_URL/health"
 log "Resolver health: HTTP $STATUS"

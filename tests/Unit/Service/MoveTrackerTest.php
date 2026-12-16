@@ -35,7 +35,7 @@ class MoveTrackerTest extends TestCase {
 	public function testRemembersAFile(): void {
 		$tracker = new MoveTracker();
 		$tracker->remember($this->file(11, 'a.pdf'));
-		$this->assertSame(['' => 11], $tracker->take('/alice/files/a.pdf'));
+		$this->assertSame(['' => [11, '']], $tracker->take('/alice/files/a.pdf'));
 		$this->assertSame([], $tracker->take('/alice/files/a.pdf'), 'taken once');
 	}
 
@@ -45,7 +45,15 @@ class MoveTrackerTest extends TestCase {
 			$this->file(11, 'a.pdf'),
 			$this->folder('sub', [$this->file(13, 'b.pdf')]),
 		]));
-		$this->assertSame(['a.pdf' => 11, 'sub/b.pdf' => 13], $tracker->take('/alice/files/dossier'));
+		$this->assertSame(['a.pdf' => [11, ''], 'sub/b.pdf' => [13, '']], $tracker->take('/alice/files/dossier'));
+	}
+
+	public function testRecordsTheMountPoint(): void {
+		$mount = $this->createMock(\OCP\Files\Mount\IMountPoint::class);
+		$mount->method('getMountPoint')->willReturn('/alice/files/archive/');
+		$file = $this->file(11, 'a.pdf');
+		$file->method('getMountPoint')->willReturn($mount);
+		$this->assertSame('/alice/files/archive/', MoveTracker::mountOf($file));
 	}
 
 	public function testUnknownSourceGivesNothing(): void {
