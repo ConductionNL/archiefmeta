@@ -167,6 +167,7 @@ jobs:
 
       - name: MP4 and contact sheets
         run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
           cd video
           WEBM=$(ls -1 raw/*.webm | head -1)
           ffmpeg -loglevel error -y -i "$WEBM" -an -c:v libx264 -preset slow -crf 30 -pix_fmt yuv420p -movflags +faststart -r 25 archiefmeta-demo-iteratie-1.mp4
@@ -185,6 +186,7 @@ jobs:
           path: |
             video/archiefmeta-demo-iteratie-1.mp4
             video/chapters.txt
+            video/raw/
             video/sheets/
             video/*.png
             php-server.log
