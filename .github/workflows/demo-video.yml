@@ -1,0 +1,193 @@
+# SPDX-FileCopyrightText: 2026 Conduction B.V.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Records the demonstration video of iteration 1 (D2, D3, D5) on the same environment as the
+# acceptance workflows: Nextcloud 35 on S3 object storage with Object Lock (MinIO), an S3 external
+# mount, a local external mount, the destruction account and the resolver. Runs tests/Demo/record.mjs
+# and uploads the MP4 plus contact sheets for review. Re-record after every change.
+name: Demo video
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/Demo/**'
+      - '.github/workflows/demo-video.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      minio:
+        # Upstream MinIO images are no longer pullable; this is the Bitnami legacy build of
+        # RELEASE.2025-04-22T22-12-26Z, the same build the D2 evidence used.
+        image: bitnamilegacy/minio:2025.4.22
+        env:
+          MINIO_ROOT_USER: minioroot
+          MINIO_ROOT_PASSWORD: minioroot-secret
+        ports:
+          - 9000:9000
+    env:
+      AWS_ACCESS_KEY_ID: minioroot
+      AWS_SECRET_ACCESS_KEY: minioroot-secret
+      AWS_DEFAULT_REGION: us-east-1
+      NC_ROOT: ${{ github.workspace }}/server
+      NC_PASS: admin-demo-video
+      RESOLVER_ROOT: ${{ github.workspace }}/archiefmeta/resolver
+      RESOLVER_DB: sqlite:${{ github.workspace }}/resolver-index.sqlite
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: archiefmeta
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, zip, curl, xml, mbstring, intl, sqlite3, pdo_sqlite
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build the sidebar
+        working-directory: archiefmeta
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Nextcloud server
+        run: |
+          git clone --depth 1 --branch stable35 https://github.com/nextcloud/server server
+          git -C server submodule update --init --depth 1 3rdparty
+
+      - name: Buckets with Object Lock and the two storage accounts
+        run: |
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:9000/minio/health/live && break; sleep 2; done
+          aws --endpoint-url http://127.0.0.1:9000 s3api create-bucket --bucket nc-primary --object-lock-enabled-for-bucket
+          aws --endpoint-url http://127.0.0.1:9000 s3api create-bucket --bucket nc-external --object-lock-enabled-for-bucket
+          MINIO=$(docker ps -qf "ancestor=bitnamilegacy/minio:2025.4.22")
+          mc() { docker exec -e MC_CONFIG_DIR=/tmp/.mc "$MINIO" mc "$@"; }
+          mc alias set local http://127.0.0.1:9000 minioroot minioroot-secret
+          # The account Nextcloud uses: everything on the buckets except bypassing GOVERNANCE retention.
+          cat > nextcloud-policy.json <<'JSON'
+          {"Version":"2012-10-17","Statement":[
+            {"Effect":"Allow","Action":["s3:*"],"Resource":["arn:aws:s3:::nc-primary","arn:aws:s3:::nc-primary/*","arn:aws:s3:::nc-external","arn:aws:s3:::nc-external/*"]},
+            {"Effect":"Deny","Action":["s3:BypassGovernanceRetention"],"Resource":["arn:aws:s3:::*"]}]}
+          JSON
+          # The separate destruction account: may delete versions and bypass GOVERNANCE retention.
+          cat > destruction-policy.json <<'JSON'
+          {"Version":"2012-10-17","Statement":[
+            {"Effect":"Allow","Action":["s3:ListBucketVersions","s3:ListBucket","s3:GetObjectRetention","s3:GetObjectLegalHold","s3:GetObjectVersion","s3:DeleteObject","s3:DeleteObjectVersion","s3:BypassGovernanceRetention"],"Resource":["arn:aws:s3:::nc-primary","arn:aws:s3:::nc-primary/*","arn:aws:s3:::nc-external","arn:aws:s3:::nc-external/*"]}]}
+          JSON
+          docker cp nextcloud-policy.json "$MINIO":/tmp/nextcloud-policy.json
+          docker cp destruction-policy.json "$MINIO":/tmp/destruction-policy.json
+          mc admin policy create local nextcloud-access /tmp/nextcloud-policy.json
+          mc admin policy create local destruction-access /tmp/destruction-policy.json
+          mc admin user add local nextcloud nextcloud-secret
+          mc admin user add local destroyer destroyer-secret
+          mc admin policy attach local nextcloud-access --user nextcloud
+          mc admin policy attach local destruction-access --user destroyer
+
+      - name: Install Nextcloud on S3 primary storage with archiefmeta
+        working-directory: server
+        run: |
+          cat > config/config.php <<'PHP'
+          <?php
+          $CONFIG = [
+            'objectstore' => [
+              'class' => '\\OC\\Files\\ObjectStore\\S3',
+              'arguments' => [
+                'bucket' => 'nc-primary', 'hostname' => '127.0.0.1', 'port' => 9000,
+                'key' => 'nextcloud', 'secret' => 'nextcloud-secret',
+                'use_ssl' => false, 'use_path_style' => true, 'region' => 'us-east-1', 'autocreate' => false,
+              ],
+            ],
+            'loglevel' => 1,
+            'allow_local_remote_servers' => true,
+            'default_language' => 'nl',
+            'default_locale' => 'nl_NL',
+          ];
+          PHP
+          php occ maintenance:install --database sqlite --admin-user admin --admin-pass "$NC_PASS"
+          cp -r ../archiefmeta apps/archiefmeta
+          rm -rf apps/archiefmeta/.git apps/archiefmeta/node_modules
+          php occ app:disable firstrunwizard || true
+          php occ app:enable files_external archiefmeta
+          php occ config:app:set archiefmeta storage_lock_enabled --value=1 --type=boolean
+          php occ config:app:set archiefmeta destruction_s3_endpoint --value=http://127.0.0.1:9000
+          php occ config:app:set archiefmeta destruction_s3_key --value=destroyer
+          php occ config:app:set archiefmeta destruction_s3_secret --value=destroyer-secret --sensitive
+          php occ config:app:set archiefmeta resolver_url --value=http://127.0.0.1:8090
+          php occ config:app:set archiefmeta resolver_token --value=resolver-demo-token --sensitive
+          php occ config:app:set archiefmeta resolver_nextcloud_url --value=http://127.0.0.1:8080
+          php occ user:setting admin core lang nl
+          php occ user:setting admin core locale nl_NL
+          php occ user:setting admin settings display_name 'Mila de Vries'
+          mkdir -p "$GITHUB_WORKSPACE/local-mount"
+          php occ files_external:create /Lokale-schijf local null::null -c datadir="$GITHUB_WORKSPACE/local-mount"
+          php occ files_external:create /Archief-S3 amazons3 amazons3::accesskey \
+            -c bucket=nc-external -c hostname=127.0.0.1 -c port=9000 -c use_ssl=false \
+            -c use_path_style=true -c region=us-east-1 -c key=nextcloud -c secret=nextcloud-secret
+          php -S 127.0.0.1:8080 > ../php-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/status.php && break; sleep 1; done
+
+      - name: Resolver
+        run: |
+          RESOLVER_TOKEN=resolver-demo-token RESOLVER_NEXTCLOUDS=http://127.0.0.1:8080 \
+            php -S 127.0.0.1:8090 -t archiefmeta/resolver/public > resolver-server.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8090/health && break; sleep 1; done
+
+      - name: Playwright
+        run: mkdir -p /tmp/pw && (cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright-core@1.49.1 >/dev/null && npx playwright-core install ffmpeg)
+
+      - name: Latest green acceptance runs (for the closing card)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in d2-acceptance.yml d5-acceptance.yml; do
+            gh api "repos/${{ github.repository }}/actions/workflows/$wf/runs?branch=development&status=success&per_page=1" --jq '.workflow_runs[0].html_url // ""'
+          done > acceptance-runs.txt
+          cat acceptance-runs.txt
+
+      - name: Record
+        env:
+          NC_URL: http://127.0.0.1:8080
+          NC_USER: admin
+          RESOLVER_URL: http://127.0.0.1:8090
+          PLAYWRIGHT: /tmp/pw/node_modules/playwright-core
+          CHROME: /usr/bin/google-chrome
+          OUT: ${{ github.workspace }}/video
+          ACCEPTANCE_RUNS: ${{ github.workspace }}/acceptance-runs.txt
+          MASK: minioroot-secret nextcloud-secret destroyer-secret resolver-demo-token admin-demo-video
+        run: node archiefmeta/tests/Demo/record.mjs
+
+      - name: MP4 and contact sheets
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+          cd video
+          WEBM=$(ls -1 raw/*.webm | head -1)
+          ffmpeg -loglevel error -y -i "$WEBM" -an -c:v libx264 -preset slow -crf 30 -pix_fmt yuv420p -movflags +faststart -r 25 archiefmeta-demo-iteratie-1.mp4
+          ls -l archiefmeta-demo-iteratie-1.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 archiefmeta-demo-iteratie-1.mp4
+          mkdir -p sheets
+          ffmpeg -loglevel error -y -i archiefmeta-demo-iteratie-1.mp4 -vf "fps=1/6,scale=480:-1,tile=4x3" sheets/sheet-%02d.png
+          echo "## Demo video" >> "$GITHUB_STEP_SUMMARY"
+          echo "$(du -h archiefmeta-demo-iteratie-1.mp4 | cut -f1), $(ffprobe -v error -show_entries format=duration -of csv=p=0 archiefmeta-demo-iteratie-1.mp4) s" >> "$GITHUB_STEP_SUMMARY"
+          cat chapters.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-video
+          path: |
+            video/archiefmeta-demo-iteratie-1.mp4
+            video/chapters.txt
+            video/raw/
+            video/sheets/
+            video/*.png
+            php-server.log
+            resolver-server.log
