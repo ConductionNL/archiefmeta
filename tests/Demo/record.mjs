@@ -34,6 +34,8 @@ const RUNS = (() => {
 const SIZE = { width: 1920, height: 1080 }
 const DAV = `${NC}/remote.php/dav/files/${USER}`
 const UNTIL = '2031-03-01T00:00:00Z'
+// The Files action is "Verwijderen" or "Bestand verwijderen" (NC 35), "Delete" or "Delete file" in English.
+const DELETE_ITEM = /(^|\s)(verwijderen|delete)( file)?$/i
 
 mkdirSync(path.join(OUT, 'raw'), { recursive: true })
 
@@ -357,8 +359,16 @@ async function main() {
 	await caption('Open de link van de resolver: u komt uit bij het bestand op de nieuwe plek.')
 	await goto(`${RESOLVER}/r/${rid}`)
 	await page.waitForLoadState('domcontentloaded')
-	await sleep(4000)
-	await caption('Open de link van de resolver: u komt uit bij het bestand op de nieuwe plek.', 2500)
+	await caption('Open de link van de resolver: u komt uit bij het bestand op de nieuwe plek.')
+	try {
+		await page.getByRole('tab', { name: /^(Archief|Archive)$/ }).click({ timeout: 60000 })
+		await page.locator('.archiefmeta-tab__fields').waitFor({ timeout: 60000 })
+		await sleep(600)
+		await highlightField(/Record|Identificatie|Identifier/)
+	} catch (error) {
+		console.log(`resolver landing: no Archive tab (${error.message.split('\n')[0]})`)
+	}
+	await caption(`Hetzelfde record-ID, nu op de lokale schijf: ${rid}`, 4500)
 	await still('d5-resolver')
 
 	// --- D2 scenario 1 ---
@@ -371,11 +381,14 @@ async function main() {
 	let uiRefused = false
 	try {
 		await row.click({ button: 'right' })
-		await page.getByRole('menuitem', { name: /^(Verwijderen|Delete)/ }).click({ timeout: 10000 })
-		await page.locator('.toastify').first().waitFor({ timeout: 15000 })
+		await page.getByRole('menuitem', { name: DELETE_ITEM }).first().click({ timeout: 10000 })
+		const toast = page.locator('.toastify').first()
+		await toast.waitFor({ timeout: 15000 })
+		console.log(`delete refused in the UI, toast: ${await toast.innerText()}`)
 		uiRefused = true
-		await sleep(4000)
-	} catch {
+		await sleep(3500)
+	} catch (error) {
+		console.log(`UI delete of ${BESLUIT}: ${error.message.split('\n')[0]}`)
 		await page.keyboard.press('Escape').catch(() => {})
 	}
 	await still('d2-refused-ui')
@@ -384,15 +397,17 @@ async function main() {
 		[`curl -X DELETE "${BESLUIT}"`, `HTTP ${del.status}\n${davMessage(del.body)}`],
 	], 5000)
 	await closeTerminal()
-	await caption(uiRefused ? 'Nextcloud weigert en noemt de datum. Het bestand blijft staan.' : 'Nextcloud weigert en noemt de datum. Het bestand blijft staan.', 3000)
+	await caption(uiRefused ? 'Nextcloud weigert. Het bestand blijft staan.' : 'Nextcloud weigert en noemt de datum. Het bestand blijft staan.', 3000)
 
 	await caption('Een bestand zonder slot verwijdert u zoals altijd.')
 	const crow = page.locator(`[data-cy-files-list-row-name="${CONCEPT}"]`)
 	try {
 		await crow.click({ button: 'right' })
-		await page.getByRole('menuitem', { name: /^(Verwijderen|Delete)/ }).click({ timeout: 10000 })
+		await page.getByRole('menuitem', { name: DELETE_ITEM }).first().click({ timeout: 10000 })
 		await crow.waitFor({ state: 'detached', timeout: 15000 })
-	} catch {
+	} catch (error) {
+		console.log(`UI delete of ${CONCEPT}: ${error.message.split('\n')[0]}`)
+		await page.keyboard.press('Escape').catch(() => {})
 		dav('DELETE', CONCEPT)
 		await goto(`${NC}/index.php/apps/files/`)
 	}
