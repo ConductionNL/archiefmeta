@@ -53,7 +53,7 @@ function run(cmd, args, { allowFail = false } = {}) {
 const occ = (...args) => run('php', [`${NC_ROOT}/occ`, ...args], { allowFail: true })
 const s3api = (...args) => run('aws', ['--endpoint-url', S3, 's3api', ...args], { allowFail: true })
 function dav(method, file, extra = []) {
-	const out = run('curl', ['-s', '-o', '/dev/stdout', '-w', '\n%{http_code}', '-u', `${USER}:${PASS}`, '-X', method, ...extra, `${DAV}/${encodeURI(file)}`], { allowFail: true })
+	const out = run('curl', ['-s', '-w', '\n%{http_code}', '-u', `${USER}:${PASS}`, '-X', method, ...extra, `${DAV}/${encodeURI(file)}`], { allowFail: true })
 	const lines = out.split('\n')
 	const status = lines.pop()
 	return { status, body: lines.join('\n') }
@@ -61,10 +61,10 @@ function dav(method, file, extra = []) {
 const upload = (file, text) => dav('PUT', file, ['--data-binary', text])
 const mkcol = (dir) => dav('MKCOL', dir)
 function fileId(file) {
-	const { body } = dav('PROPFIND', file, ['-H', 'Depth: 0', '--data', '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:fileid/></d:prop></d:propfind>'])
+	const { status, body } = dav('PROPFIND', file, ['-H', 'Depth: 0', '--data', '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:fileid/></d:prop></d:propfind>'])
 	const id = (body.match(/fileid>(\d+)</) || [])[1]
 	if (!id) {
-		console.log(`fileId(${file}) failed: ${body.slice(0, 400)}`)
+		console.log(`fileId(${file}) failed: HTTP ${status} ${body.slice(0, 400)}`)
 	}
 	return id
 }
