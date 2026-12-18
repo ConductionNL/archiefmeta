@@ -142,7 +142,7 @@ jobs:
           for i in $(seq 1 20); do curl -sf http://127.0.0.1:8090/health && break; sleep 1; done
 
       - name: Playwright
-        run: mkdir -p /tmp/pw && (cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright-core@1.49.1 >/dev/null)
+        run: mkdir -p /tmp/pw && (cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright-core@1.49.1 >/dev/null && npx playwright-core install ffmpeg)
 
       - name: Latest green acceptance runs (for the closing card)
         env:

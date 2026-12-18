@@ -62,7 +62,11 @@ const upload = (file, text) => dav('PUT', file, ['--data-binary', text])
 const mkcol = (dir) => dav('MKCOL', dir)
 function fileId(file) {
 	const { body } = dav('PROPFIND', file, ['-H', 'Depth: 0', '--data', '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:fileid/></d:prop></d:propfind>'])
-	return (body.match(/<oc:fileid>(\d+)<\/oc:fileid>/) || [])[1]
+	const id = (body.match(/fileid>(\d+)</) || [])[1]
+	if (!id) {
+		console.log(`fileId(${file}) failed: ${body.slice(0, 400)}`)
+	}
+	return id
 }
 function recordId(file) {
 	try {
