@@ -382,8 +382,11 @@ async function main() {
 	try {
 		await row.click({ button: 'right' })
 		await page.getByRole('menuitem', { name: DELETE_ITEM }).first().click({ timeout: 10000 })
-		const toast = page.locator('.toastify').first()
-		await toast.waitFor({ timeout: 15000 })
+		// NC 35 shows "Bestand verwijderen: mislukt" in an error toast; match the text, not a class.
+		const toast = page.getByText(/verwijderen: mislukt|delete.*failed/i).first()
+		await toast.waitFor({ timeout: 8000 })
+		await toast.evaluate((el) => (el.closest('.toastify, .toast') || el).classList.add('demo-highlight'))
+		await caption('Nextcloud weigert: "Bestand verwijderen: mislukt". Het bestand blijft staan.')
 		console.log(`delete refused in the UI, toast: ${await toast.innerText()}`)
 		uiRefused = true
 		await sleep(3500)
@@ -397,7 +400,7 @@ async function main() {
 		[`curl -X DELETE "${BESLUIT}"`, `HTTP ${del.status}\n${davMessage(del.body)}`],
 	], 5000)
 	await closeTerminal()
-	await caption(uiRefused ? 'Nextcloud weigert. Het bestand blijft staan.' : 'Nextcloud weigert en noemt de datum. Het bestand blijft staan.', 3000)
+	await caption(uiRefused ? 'De server geeft de reden met de datum. Het bestand blijft staan.' : 'Nextcloud weigert en noemt de datum. Het bestand blijft staan.', 3000)
 
 	await caption('Een bestand zonder slot verwijdert u zoals altijd.')
 	const crow = page.locator(`[data-cy-files-list-row-name="${CONCEPT}"]`)
