@@ -1,14 +1,14 @@
 ---
-title: 25 november t/m 8 december 2026 (lopend)
+title: 25 november t/m 8 december 2026
 sidebar_position: 4
-description: Voortgangsnotitie archiefwaardige opslag, 25 november t/m 8 december 2026. Lopend, stand 1 december.
+description: Voortgangsnotitie archiefwaardige opslag, 25 november t/m 8 december 2026.
 ---
 
 <div lang="nl">
 
 # Voortgang 25 november t/m 8 december 2026
 
-*Begonnen op 30 november 2026.* Deze periode loopt nog.
+*Begonnen op 30 november 2026, afgesloten op 18 december 2026.*
 
 ## Opgeleverd
 
@@ -18,6 +18,7 @@ description: Voortgangsnotitie archiefwaardige opslag, 25 november t/m 8 decembe
 - 30 november 2026: D5 gebouwd: een identificatie per record in archiefmeta ([ConductionNL/archiefmeta#11](https://github.com/ConductionNL/archiefmeta/pull/11)). Ze blijft gelijk bij hernoemen, verplaatsen en een nieuwe versie, en reist mee als tag op het object in S3. In scenario G krijgen de bestanden nieuwe ID's; archiefmeta koppelt elk record nog in hetzelfde verzoek aan het nieuwe ID. Live 23 van 23 controles geslaagd, zie de [resultaten](../../evidence/record-id-live.md).
 - 30 november 2026: voor D2 twee wijzigingen gebouwd en getest met unittests: een geweigerde verwijdering van een versie geeft "niet toegestaan" met de reden, en bij het verwijderen van een map leest Nextcloud de weigering per object. De live controle volgt.
 - 30 november 2026: de testmachine liep vol, waardoor Docker uitviel. Opgevangen zonder verlies van werk.
+- 3 december 2026: een maintainer van Nextcloud meldde zelf de fout die onze tests vonden, als [issue 67573](https://github.com/nextcloud/server/issues/67573): Nextcloud negeert weigeringen per object bij het verwijderen van een map op S3. Op [issue 66498](https://github.com/nextcloud/server/issues/66498#issuecomment-7374595236) bevestigde Nextcloud dat een opslag een verwijdering nu al kan weigeren met een melding die de gebruiker bereikt.
 
 ## Gepland
 
@@ -36,11 +37,10 @@ description: Voortgangsnotitie archiefwaardige opslag, 25 november t/m 8 decembe
 - De tijd tot 11 december is kort. D2 en D5 lopen daarom tegelijk.
 - Of de Archiefwet-functies van Nextcloud Governance zonder abonnement beschikbaar zijn, raakt keuze (d). Die vraag ligt bij VNG en Nextcloud en is nog niet besproken.
 - D4 vraagt schriftelijke afspraken met Nextcloud over beheer en onderhoud, en een planning richting februari. Die zijn er nog niet.
-- Op GitHub is het sinds 18 november stil rond PR 66355 en de issues 66498 en 66499.
 - De afstemming met de gemeente Ede. [aanvullen: stand]
 
 ## Afspraken met Nextcloud
 
-Geen nieuwe afspraken in deze periode. [aanvullen: als dat wel zo is]
+Geen schriftelijke afspraken. Nextcloud bevestigde op GitHub (3 december) dat een opslag of opslagfilter een verwijdering mag weigeren met `ForbiddenException`, en dat een getypeerde weigering in de kern eerst overeenstemming over het ontwerp vraagt. De fout in het verwijderen van mappen staat bij Nextcloud als te ontwikkelen bug.
 
 </div>

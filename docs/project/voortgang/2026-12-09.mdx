@@ -1,0 +1,38 @@
+---
+title: 9 t/m 22 december 2026 (lopend)
+sidebar_position: 5
+description: Voortgangsnotitie archiefwaardige opslag, 9 t/m 22 december 2026. Lopend, stand 18 december.
+---
+
+<div lang="nl">
+
+# Voortgang 9 t/m 22 december 2026
+
+*Begonnen op 18 december 2026.* Deze periode loopt nog.
+
+## Opgeleverd
+
+- 16 december 2026: de Product Owner zette op een rij wat nog nodig is om iteratie 1 dit jaar te accepteren. Het budget van het programma Common Ground gaat niet over naar 2027.
+- 16 december 2026: D1 aangevuld met de overlap met de Governance-app. Keuze (a) is bevestigd door de Product Owner; de schriftelijke bevestiging van de opdrachtgever volgt. Berlijn en Ede schuiven door naar de restpunten van D4 ([ConductionNL/archiefmeta#14](https://github.com/ConductionNL/archiefmeta/pull/14)).
+- 16 december 2026: D4: het [verslag van de afstemming met Nextcloud](../d4-verslag.mdx), met de openstaande punten, de planning richting Nextcloud 36 en de restpunten (#14).
+- 16 december 2026: D2 opgeleverd. Een verwijdering tijdens een bewaartermijn weigert Nextcloud, met de reden; na een geregistreerd vernietigingsbesluit verwijdert een apart opslagaccount het object, alle versies. Elke weigering, elk besluit en elke vernietiging staat in de log, met de identificatie uit D5. De geautomatiseerde test is groen op Nextcloud 34 en 35 ([#15](https://github.com/ConductionNL/archiefmeta/pull/15), [testresultaten](../../evidence/d2-acceptance.md)).
+- 16 december 2026: D5 opgeleverd. Een losse resolver leidt van buiten Nextcloud naar de actuele plek, en de identificatie blijft gelijk bij een andere opslag. De geautomatiseerde test is groen op Nextcloud 34 en 35 ([#16](https://github.com/ConductionNL/archiefmeta/pull/16), [testresultaten](../../evidence/d5-acceptance.md)).
+- 16 december 2026: D6 opgeleverd: [installatie en configuratie](../installatie.mdx), [architectuur](../architectuur.mdx) en een [acceptatieoverzicht](../acceptatie.mdx) per deliverable ([#17](https://github.com/ConductionNL/archiefmeta/pull/17), [#18](https://github.com/ConductionNL/archiefmeta/pull/18)).
+- 16 december 2026: twee oplossingen voor Nextcloud gereed, met unittests, op de actuele code van Nextcloud: de weigering per object bij het verwijderen van een map (issue 67573), en "niet toegestaan" met de reden bij een geweigerde verwijdering van een versie in files_versions_s3.
+
+## Gepland
+
+- De twee oplossingen bij Nextcloud indienen, en de nummers opnemen in het verslag van D4.
+- Acceptatie van D1 tot en met D6 door de opdrachtgever.
+- Begin 2027, als benoemde restpunten: de bespreking met de directie van Nextcloud over beheer, onderhoud en de afbakening van het SLA-programma, de online sessie voor VNG, Open WebConcept en gemeenten, en de demonstratie voor de opdrachtgever.
+
+## Risico's
+
+- De schriftelijke afspraken met Nextcloud volgen pas begin 2027. Ze zijn als restpunt benoemd, zodat de acceptatie er niet op wacht.
+- Nextcloud 36 staat gepland voor 17 februari 2027. De metadata-API (PR 66355) is aan die release gekoppeld; archiefmeta stapt over zodra die er is.
+
+## Afspraken met Nextcloud
+
+Geen nieuwe schriftelijke afspraken. De metadata-API (PR 66355) is in review voor Nextcloud 36.
+
+</div>
