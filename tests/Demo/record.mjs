@@ -241,9 +241,15 @@ function seed() {
 		'mdto-zorgdrager-2': 'Regionaal Archief Zuiddrecht',
 		'mdto-identificatie': 'ZD-2026-0014',
 	}
-	const existing = JSON.parse(s3api('get-object-tagging', '--bucket', 'nc-primary', '--key', key, '--output', 'json') || '{}').TagSet || []
+	let existing = []
+	try {
+		existing = JSON.parse(s3api('get-object-tagging', '--bucket', 'nc-primary', '--key', key, '--output', 'json')).TagSet || []
+	} catch {
+		console.log(`no tags yet on ${key}`)
+	}
 	const tagSet = existing.filter((t) => !(t.Key in tags)).concat(Object.entries(tags).map(([Key, Value]) => ({ Key, Value })))
-	s3api('put-object-tagging', '--bucket', 'nc-primary', '--key', key, '--tagging', JSON.stringify({ TagSet: tagSet }))
+	console.log(mask(s3api('put-object-tagging', '--bucket', 'nc-primary', '--key', key, '--tagging', JSON.stringify({ TagSet: tagSet }))))
+	console.log(`seed: ${BESLUIT} ${key} record ${recordId(BESLUIT)}`)
 	occ('archiefmeta:refresh', fileId(BESLUIT))
 
 	s3api('put-object-retention', '--bucket', 'nc-primary', '--key', `urn:oid:${fileId(VERNIETIG)}`, '--retention', `{"Mode":"GOVERNANCE","RetainUntilDate":"${UNTIL}"}`)
