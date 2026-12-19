@@ -6,7 +6,7 @@ description: Two Nextcloud delete fixes run stock and patched against Nextcloud 
 
 # Upstream fixes, live proof
 
-Two small fixes for Nextcloud, each with unit tests, run here against a real Nextcloud for the first time. Every case ran twice on the same setup: once on stock code and once with the patch applied.
+Two small fixes for Nextcloud, each with unit tests, run here against a real Nextcloud for the first time. Every case ran twice on the same setup: once on stock code and once with the patch applied. The folder cases also ran with the trash bin on (1t, 2t), as in real installations.
 
 | Patch | Repository and base | What it changes |
 |---|---|---|
@@ -24,7 +24,7 @@ Green run: https://github.com/ConductionNL/archiefmeta/actions/runs/50465998118 
 | MinIO | `bitnamilegacy/minio:2025.4.22` (RELEASE.2025-04-22T22-12-26Z) |
 | Buckets | `nc-primary` (Object Lock, primary storage), `nc-deny` (mount `/refusing`, its account may not `s3:DeleteObject` under `refused/*`), `nc-plain` (mount `/plain`, no deny) |
 | Accounts | Nextcloud's account may do everything on its buckets except `s3:BypassGovernanceRetention`. Credentials are test values of the throwaway CI service. |
-| Apps | files_external, files_versions, files_versions_s3, admin_audit on; files_trashbin off, so the folder delete is the storage's own `rmdir` and not a cross-storage move to the trash bin |
+| Apps | files_external, files_versions, files_versions_s3, admin_audit on; files_trashbin off for cases 1-4, so the folder delete is the storage's own `rmdir` and not a cross-storage move to the trash bin; files_trashbin on for cases 1t and 2t (a separate run per variant) |
 
 The patches were applied to the code only (`apps/files_external/lib/` and the app's `lib/`). The patch's server unit test file is not needed in the container.
 
@@ -34,11 +34,15 @@ The patches were applied to the code only (`apps/files_external/lib/` and the ap
 |---|---|---|
 | 1. Folder delete refused by the storage (scenario G) | **204**. All 4 objects stay. The folder and files get new ids in the same request (12-15 became 16-19). Nothing logged. | **403**. All 4 objects stay. The original ids 12-15 stay in the filecache. One error per refused key: `Failed to delete refused/a.txt from bucket nc-deny: AccessDenied Access Denied.` (4 lines: the marker `refused/` and the three files). |
 | 2. Control: folder delete without the deny | 204, objects gone, filecache rows gone | 204, objects gone, filecache rows gone |
+| 1t. Case 1 with the trash bin on | **204**. All 4 objects stay on the mount. The folder and files get new ids in the same request (12-15 became 20-23). Nothing in the trash (WebDAV trash empty, no `files_trashbin/files/refused*` rows). Logged: `trash move failed, removing trash metadata and payload`, no refused key. | **403**. All 4 objects stay. The original ids 12-15 stay. Nothing in the trash (WebDAV trash empty, no trash rows on primary storage). Logged: `trash move failed, removing trash metadata and payload`, and each refused key three times in the one request (12 lines `Failed to delete refused/... AccessDenied`). |
+| 2t. Control: case 2 with the trash bin on | 204, objects gone from the mount, the folder in the trash with its files (`normal.d...`, the original ids 24-27) | 204, objects gone from the mount, the folder in the trash with its files (`normal.d...`, the original ids 20-23) |
 | 3. Delete of a version under GOVERNANCE default retention | **500**, body `S3Exception` with the full request URL including the storage endpoint, and `InvalidRequest (client): Object is WORM protected and cannot be overwritten`. Version kept. | **403** `This version is protected by the storage until December 20, 2026`. Version kept. No audit event. No endpoint in the body. A warning `The storage refused to delete version ... of urn:oid:20` in the log. |
 | 3b. Delete of a version under legal hold | **500**, same raw S3 error with the endpoint URL. Version kept. | **403** `This version is under legal hold and cannot be deleted`. Version kept. No audit event. No endpoint in the body. |
 | 4. Control: delete of an unlocked version | 204, version gone, audit `Version 32e359db-... of file 26 was deleted` | 204, version gone, audit `Version 0a29081f-... of file 22 was deleted` |
 
 Every expectation of the lane held. No defect found in either patch.
+
+With the trash bin on (1t), the patched behaviour is the expected one: the refusal is not reported as success, the objects stay, the files keep their original ids and nothing half-deleted is left in the trash. files_trashbin already removes its copy when the move fails; on stock that failure is then swallowed and the request still answers 204 with new ids, so the fix belongs in the same AmazonS3 change and none is needed in files_trashbin. The refused keys are logged three times in one request because the delete on the mount is attempted three times; harmless, noted for the upstream discussion. Run: workflow Upstream fixes, run 50468966504 on `02dfacd`, all six jobs green.
 
 One observation, not a defect of the patch: in case 1 the patched 403 carries no message. That is the existing behaviour of a failed `rmdir` (the same bare 403 as scenario F in [S3 Object Lock deletes](./s3-object-lock-deletes.md)); the reason is in the log.
 
@@ -425,3 +429,240 @@ PASS: 4 patched: 204, version gone, audit event present
 2 files_versions_s3 The storage refused to delete version f8ff8abd-9633-4966-a862-0a0101577c5d of urn:oid:21
 ```
 Result (patched): 5 passed, 0 failed
+
+## Raw output, stock, trash bin on
+
+Nextcloud 35.0.4, files_versions_s3 1.3.3, trash bin on, admin_audit on.
+
+### Case 1t: folder delete refused by the storage, trash bin on
+Mount `/refusing` on `nc-deny`; its account may not `s3:DeleteObject` under `refused/*`. With files_trashbin on, the delete is a move into the trash on primary storage: copy, then delete on the mount.
+
+Before, file ids (WebDAV):
+```text
+admin/refusing/refused/ 12
+admin/refusing/refused/a.txt 13
+admin/refusing/refused/b.txt 14
+admin/refusing/refused/c.txt 15
+```
+Bucket `nc-deny` before:
+```text
+refused/
+refused/a.txt
+refused/b.txt
+refused/c.txt
+```
+`DELETE /remote.php/dav/files/admin/refusing/refused` -> HTTP 204
+
+filecache right after the DELETE:
+```text
+20 refused
+21 refused/a.txt
+22 refused/b.txt
+23 refused/c.txt
+```
+File ids after (WebDAV PROPFIND):
+```text
+admin/refusing/refused/ 20
+admin/refusing/refused/a.txt 21
+admin/refusing/refused/b.txt 22
+admin/refusing/refused/c.txt 23
+```
+Bucket `nc-deny` after:
+```text
+refused/
+refused/a.txt
+refused/b.txt
+refused/c.txt
+```
+case 1t: ids before [12 13 14 15 ], after [20 21 22 23 ], objects left under refused/: 4
+
+Trash after the DELETE (WebDAV `trashbin/admin/trash`, name and file id):
+```text
+(empty)
+```
+Trash rows on primary storage (filecache `files_trashbin/files/refused*`):
+```text
+(none)
+```
+Log lines naming a refused key:
+```text
+(none)
+```
+Log lines about the trash move:
+```text
+trash move failed, removing trash metadata and payload
+```
+case 1t: in the trash: 0 folder entr(y/ies), 0 file row(s) on primary storage
+
+PASS: 1t stock: 204 while the objects remain on the mount (the refusal is reported as success)
+
+### Case 2t: control, the same folder delete on a bucket without a deny, trash bin on
+
+Before, file ids (WebDAV):
+```text
+admin/plain/normal/ 24
+admin/plain/normal/a.txt 25
+admin/plain/normal/b.txt 26
+admin/plain/normal/c.txt 27
+```
+Bucket `nc-plain` before:
+```text
+normal/
+normal/a.txt
+normal/b.txt
+normal/c.txt
+```
+`DELETE /remote.php/dav/files/admin/plain/normal` -> HTTP 204
+
+filecache right after the DELETE:
+```text
+
+```
+File ids after (WebDAV PROPFIND):
+```text
+PROPFIND plain/normal -> HTTP 404
+```
+Bucket `nc-plain` after:
+```text
+None
+```
+case 2t: ids before [24 25 26 27 ], after [plain/normal ], objects left under normal/: 0
+
+Trash after the DELETE (WebDAV `trashbin/admin/trash`, name and file id):
+```text
+normal.d1797671373 24
+```
+Trash rows on primary storage (filecache `files_trashbin/files/normal*`):
+```text
+24 object::user:admin files_trashbin/files/normal.d1797671373
+25 object::user:admin files_trashbin/files/normal.d1797671373/a.txt
+26 object::user:admin files_trashbin/files/normal.d1797671373/b.txt
+27 object::user:admin files_trashbin/files/normal.d1797671373/c.txt
+```
+PASS: 2t stock: 204, the objects are gone from the mount, the folder is in the trash
+
+Result (stock, trash bin on): 2 passed, 0 failed
+
+## Raw output, patched, trash bin on
+
+Nextcloud 35.0.4, files_versions_s3 1.3.3, trash bin on, admin_audit on.
+
+### Case 1t: folder delete refused by the storage, trash bin on
+Mount `/refusing` on `nc-deny`; its account may not `s3:DeleteObject` under `refused/*`. With files_trashbin on, the delete is a move into the trash on primary storage: copy, then delete on the mount.
+
+Before, file ids (WebDAV):
+```text
+admin/refusing/refused/ 12
+admin/refusing/refused/a.txt 13
+admin/refusing/refused/b.txt 14
+admin/refusing/refused/c.txt 15
+```
+Bucket `nc-deny` before:
+```text
+refused/
+refused/a.txt
+refused/b.txt
+refused/c.txt
+```
+`DELETE /remote.php/dav/files/admin/refusing/refused` -> HTTP 403
+
+filecache right after the DELETE:
+```text
+12 refused
+13 refused/a.txt
+14 refused/b.txt
+15 refused/c.txt
+```
+File ids after (WebDAV PROPFIND):
+```text
+admin/refusing/refused/ 12
+admin/refusing/refused/a.txt 13
+admin/refusing/refused/b.txt 14
+admin/refusing/refused/c.txt 15
+```
+Bucket `nc-deny` after:
+```text
+refused/
+refused/a.txt
+refused/b.txt
+refused/c.txt
+```
+case 1t: ids before [12 13 14 15 ], after [12 13 14 15 ], objects left under refused/: 4
+
+Trash after the DELETE (WebDAV `trashbin/admin/trash`, name and file id):
+```text
+(empty)
+```
+Trash rows on primary storage (filecache `files_trashbin/files/refused*`):
+```text
+(none)
+```
+Log lines naming a refused key:
+```text
+Failed to delete refused/ from bucket nc-deny: AccessDenied Access Denied.
+Failed to delete refused/a.txt from bucket nc-deny: AccessDenied Access Denied.
+Failed to delete refused/b.txt from bucket nc-deny: AccessDenied Access Denied.
+Failed to delete refused/c.txt from bucket nc-deny: AccessDenied Access Denied.
+Failed to delete refused/ from bucket nc-deny: AccessDenied Access Denied.
+Failed to delete refused/a.txt from bucket nc-deny: AccessDenied Access Denied.
+Failed to delete refused/b.txt from bucket nc-deny: AccessDenied Access Denied.
+Failed to delete refused/c.txt from bucket nc-deny: AccessDenied Access Denied.
+Failed to delete refused/ from bucket nc-deny: AccessDenied Access Denied.
+Failed to delete refused/a.txt from bucket nc-deny: AccessDenied Access Denied.
+Failed to delete refused/b.txt from bucket nc-deny: AccessDenied Access Denied.
+Failed to delete refused/c.txt from bucket nc-deny: AccessDenied Access Denied.
+```
+Log lines about the trash move:
+```text
+trash move failed, removing trash metadata and payload
+```
+case 1t: in the trash: 0 folder entr(y/ies), 0 file row(s) on primary storage
+
+PASS: 1t patched: refused (not 204), objects remain, original ids, nothing of the folder left in the trash
+
+### Case 2t: control, the same folder delete on a bucket without a deny, trash bin on
+
+Before, file ids (WebDAV):
+```text
+admin/plain/normal/ 20
+admin/plain/normal/a.txt 21
+admin/plain/normal/b.txt 22
+admin/plain/normal/c.txt 23
+```
+Bucket `nc-plain` before:
+```text
+normal/
+normal/a.txt
+normal/b.txt
+normal/c.txt
+```
+`DELETE /remote.php/dav/files/admin/plain/normal` -> HTTP 204
+
+filecache right after the DELETE:
+```text
+
+```
+File ids after (WebDAV PROPFIND):
+```text
+PROPFIND plain/normal -> HTTP 404
+```
+Bucket `nc-plain` after:
+```text
+None
+```
+case 2t: ids before [20 21 22 23 ], after [plain/normal ], objects left under normal/: 0
+
+Trash after the DELETE (WebDAV `trashbin/admin/trash`, name and file id):
+```text
+normal.d1797671409 20
+```
+Trash rows on primary storage (filecache `files_trashbin/files/normal*`):
+```text
+20 object::user:admin files_trashbin/files/normal.d1797671409
+21 object::user:admin files_trashbin/files/normal.d1797671409/a.txt
+22 object::user:admin files_trashbin/files/normal.d1797671409/b.txt
+23 object::user:admin files_trashbin/files/normal.d1797671409/c.txt
+```
+PASS: 2t patched: 204, the objects are gone from the mount, the folder is in the trash
+
+Result (patched, trash bin on): 2 passed, 0 failed

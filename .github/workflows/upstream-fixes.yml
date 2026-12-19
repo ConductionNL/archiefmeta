@@ -14,7 +14,7 @@ on:
   # A workflow_dispatch workflow can only be dispatched once it is on the default branch;
   # until then this branch runs it on push.
   push:
-    branches: [test/upstream-fixes]
+    branches: [test/upstream-fixes, test/upstream-fixes-trash]
     paths:
       - 'tests/Upstream/**'
       - '.github/workflows/upstream-fixes.yml'
@@ -30,6 +30,9 @@ jobs:
       fail-fast: false
       matrix:
         variant: [stock, patched]
+        # off: the folder cases 1 and 2 and the version cases 3 and 4; on: files_trashbin enabled,
+        # the folder cases as 1t and 2t (a delete on the mount becomes a move into the trash).
+        trash: ['off', 'on']
     services:
       minio:
         # Bitnami legacy build of RELEASE.2025-04-22T22-12-26Z, the build the D2 evidence used.
@@ -46,6 +49,7 @@ jobs:
       NC_ROOT: ${{ github.workspace }}/server
       NC_PASS: admin-upstream-fixes
       VARIANT: ${{ matrix.variant }}
+      TRASHBIN: ${{ matrix.trash }}
       FVS_REF: '2e005957f1e9e34b046f544e023de185f6c18bca'
     steps:
       - uses: actions/checkout@v4
@@ -125,8 +129,9 @@ jobs:
           PHP
           php occ maintenance:install --database sqlite --admin-user admin --admin-pass "$NC_PASS"
           php occ app:enable files_external files_versions files_versions_s3 admin_audit
-          # Scenario G is about rmdir itself; with the trash bin on, the delete becomes a cross-storage move.
-          php occ app:disable files_trashbin
+          # Scenario G is about rmdir itself; with the trash bin on, the delete becomes a cross-storage move
+          # (case 1t). files_trashbin is enabled by default, so only the trash-off run disables it.
+          if [ "$TRASHBIN" = on ]; then php occ app:enable files_trashbin; else php occ app:disable files_trashbin; fi
           php occ files_external:create /refusing amazons3 amazons3::accesskey \
             -c bucket=nc-deny -c hostname=127.0.0.1 -c port=9000 -c use_ssl=false \
             -c use_path_style=true -c region=us-east-1 -c key=ncdeny -c secret=ncdeny-secret
@@ -137,7 +142,7 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/status.php && break; sleep 1; done
           php occ files_versions_s3:status || true
 
-      - name: Upstream fixes, ${{ matrix.variant }}
+      - name: Upstream fixes, ${{ matrix.variant }}, trash bin ${{ matrix.trash }}
         run: OUT=${{ github.workspace }}/evidence bash archiefmeta/tests/Upstream/verify.sh
 
       - name: Evidence to the job summary
@@ -150,7 +155,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: upstream-fixes-${{ matrix.variant }}
+          name: upstream-fixes-${{ matrix.variant }}-trash-${{ matrix.trash }}
           path: |
             evidence/
             php-server.log
