@@ -46,7 +46,7 @@ jobs:
       NC_ROOT: ${{ github.workspace }}/server
       NC_PASS: admin-upstream-fixes
       VARIANT: ${{ matrix.variant }}
-      FVS_REF: 2e00595
+      FVS_REF: '2e005957f1e9e34b046f544e023de185f6c18bca'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -177,19 +177,13 @@ jobs:
           echo "server master $(git -C server rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
           git -C server apply --verbose "$GITHUB_WORKSPACE/archiefmeta/tests/Upstream/patches/server-batchdelete.patch"
 
-      - name: files_versions_s3 master with its patch
-        run: |
-          git clone --depth 1 https://github.com/nextcloud/files_versions_s3 server/apps/files_versions_s3
-          echo "files_versions_s3 master $(git -C server/apps/files_versions_s3 rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
-          git -C server/apps/files_versions_s3 apply --verbose "$GITHUB_WORKSPACE/archiefmeta/tests/Upstream/patches/files_versions_s3-refused-delete.patch"
-
       - name: Install Nextcloud
         working-directory: server
         run: |
           composer i --no-interaction
           mkdir -p data
           php occ maintenance:install --database sqlite --admin-user admin --admin-pass admin
-          php occ app:enable files_external files_versions files_versions_s3
+          php occ app:enable files_external
 
       - name: Server patch unit test
         working-directory: server
@@ -200,13 +194,58 @@ jobs:
           "$PHPUNIT" --configuration tests/phpunit-autotest.xml --testdox apps/files_external/tests/Storage/Amazons3BatchDeleteTest.php | tee server-unit.txt
           { echo '```text'; tail -30 server-unit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: files_versions_s3 unit tests
-        if: always()
+  unit-versions:
+    # files_versions_s3 master supports Nextcloud 33-35 (appinfo max-version 35) and tests with
+    # PHPUnit 9, so its suite runs on server stable35, first stock (baseline), then patched.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: archiefmeta
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, zip, curl, xml, mbstring, intl, sqlite3, pdo_sqlite, apcu
+          coverage: none
+          tools: composer
+
+      - name: Nextcloud server stable35 and files_versions_s3 master
+        run: |
+          git clone --depth 1 --branch stable35 https://github.com/nextcloud/server server
+          git -C server submodule update --init --depth 1 3rdparty
+          git clone --depth 1 https://github.com/nextcloud/files_versions_s3 server/apps/files_versions_s3
+          echo "server stable35 $(git -C server rev-parse HEAD), files_versions_s3 master $(git -C server/apps/files_versions_s3 rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install Nextcloud
+        working-directory: server
+        run: |
+          mkdir -p data
+          php occ maintenance:install --database sqlite --admin-user admin --admin-pass admin
+          php occ app:enable files_external files_versions files_versions_s3
+
+      - name: Test dependencies
         working-directory: server/apps/files_versions_s3
         run: |
           composer remove nextcloud/ocp --dev --no-scripts --no-interaction
           composer i --no-interaction
-          echo "### files_versions_s3 unit tests" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: files_versions_s3 unit tests, stock (baseline)
+        continue-on-error: true
+        working-directory: server/apps/files_versions_s3
+        run: |
+          echo "### files_versions_s3 unit tests, stock" >> "$GITHUB_STEP_SUMMARY"
           set -o pipefail
-          composer run test:unit -- --testdox | tee fvs-unit.txt
-          { echo '```text'; tail -60 fvs-unit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          composer run test:unit -- --testdox | tee ../../../fvs-stock.txt
+          { echo '```text'; tail -40 ../../../fvs-stock.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: files_versions_s3 unit tests, patched
+        if: always()
+        working-directory: server/apps/files_versions_s3
+        run: |
+          git apply --verbose "$GITHUB_WORKSPACE/archiefmeta/tests/Upstream/patches/files_versions_s3-refused-delete.patch"
+          echo "### files_versions_s3 unit tests, patched" >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          composer run test:unit -- --testdox | tee ../../../fvs-patched.txt
+          { echo '```text'; tail -60 ../../../fvs-patched.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
