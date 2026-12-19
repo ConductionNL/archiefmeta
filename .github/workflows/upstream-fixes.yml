@@ -1,0 +1,251 @@
+# SPDX-FileCopyrightText: 2026 Conduction B.V.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Live proof for two Nextcloud fixes before they are submitted upstream (tests/Upstream/patches):
+#   server-batchdelete.patch            AmazonS3::batchDelete() fails a folder delete the storage refuses
+#   files_versions_s3-refused-delete    a refused version delete answers 403 with the reason, not 500
+# Each case runs on Nextcloud 35 twice, stock and patched, against MinIO with Object Lock.
+# The unit tests of both patches run on the current masters in a separate job.
+# Evidence: docs/evidence/upstream-fixes.md.
+name: Upstream fixes
+
+on:
+  workflow_dispatch:
+  # A workflow_dispatch workflow can only be dispatched once it is on the default branch;
+  # until then this branch runs it on push.
+  push:
+    branches: [test/upstream-fixes]
+    paths:
+      - 'tests/Upstream/**'
+      - '.github/workflows/upstream-fixes.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [stock, patched]
+    services:
+      minio:
+        # Bitnami legacy build of RELEASE.2025-04-22T22-12-26Z, the build the D2 evidence used.
+        image: bitnamilegacy/minio:2025.4.22
+        env:
+          MINIO_ROOT_USER: minioroot
+          MINIO_ROOT_PASSWORD: minioroot-secret
+        ports:
+          - 9000:9000
+    env:
+      AWS_ACCESS_KEY_ID: minioroot
+      AWS_SECRET_ACCESS_KEY: minioroot-secret
+      AWS_DEFAULT_REGION: us-east-1
+      NC_ROOT: ${{ github.workspace }}/server
+      NC_PASS: admin-upstream-fixes
+      VARIANT: ${{ matrix.variant }}
+      FVS_REF: '2e005957f1e9e34b046f544e023de185f6c18bca'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: archiefmeta
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, zip, curl, xml, mbstring, intl, sqlite3, pdo_sqlite
+          coverage: none
+
+      - name: Nextcloud server stable35 and files_versions_s3
+        run: |
+          git clone --depth 1 --branch stable35 https://github.com/nextcloud/server server
+          git -C server submodule update --init --depth 1 3rdparty
+          git clone https://github.com/nextcloud/files_versions_s3 server/apps/files_versions_s3
+          git -C server/apps/files_versions_s3 checkout -q "$FVS_REF"
+          echo "server stable35 $(git -C server rev-parse HEAD)" | tee versions.txt
+          echo "files_versions_s3 $(git -C server/apps/files_versions_s3 rev-parse HEAD)" | tee -a versions.txt
+
+      - name: Apply the patches
+        if: matrix.variant == 'patched'
+        run: |
+          # Only the code: the unit test files run in the unit job.
+          git -C server apply --verbose --include='apps/files_external/lib/*' "$GITHUB_WORKSPACE/archiefmeta/tests/Upstream/patches/server-batchdelete.patch"
+          git -C server/apps/files_versions_s3 apply --verbose --include='lib/*' "$GITHUB_WORKSPACE/archiefmeta/tests/Upstream/patches/files_versions_s3-refused-delete.patch"
+          git -C server diff --stat
+          git -C server/apps/files_versions_s3 diff --stat
+
+      - name: Buckets and storage accounts
+        run: |
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:9000/minio/health/live && break; sleep 2; done
+          aws --endpoint-url http://127.0.0.1:9000 s3api create-bucket --bucket nc-primary --object-lock-enabled-for-bucket
+          aws --endpoint-url http://127.0.0.1:9000 s3api create-bucket --bucket nc-deny
+          aws --endpoint-url http://127.0.0.1:9000 s3api create-bucket --bucket nc-plain
+          MINIO=$(docker ps -qf "ancestor=bitnamilegacy/minio:2025.4.22")
+          mc() { docker exec -e MC_CONFIG_DIR=/tmp/.mc "$MINIO" mc "$@"; }
+          mc alias set local http://127.0.0.1:9000 minioroot minioroot-secret
+          # The account Nextcloud uses: everything on its buckets except bypassing GOVERNANCE retention.
+          cat > nextcloud-policy.json <<'JSON'
+          {"Version":"2012-10-17","Statement":[
+            {"Effect":"Allow","Action":["s3:*"],"Resource":["arn:aws:s3:::nc-primary","arn:aws:s3:::nc-primary/*","arn:aws:s3:::nc-plain","arn:aws:s3:::nc-plain/*"]},
+            {"Effect":"Deny","Action":["s3:BypassGovernanceRetention"],"Resource":["arn:aws:s3:::*"]}]}
+          JSON
+          # The external mount account of scenario G: deletes are denied for keys under refused/ only.
+          cat > deny-policy.json <<'JSON'
+          {"Version":"2012-10-17","Statement":[
+            {"Effect":"Allow","Action":["s3:*"],"Resource":["arn:aws:s3:::nc-deny","arn:aws:s3:::nc-deny/*"]},
+            {"Effect":"Deny","Action":["s3:DeleteObject"],"Resource":["arn:aws:s3:::nc-deny/refused/*"]}]}
+          JSON
+          docker cp nextcloud-policy.json "$MINIO":/tmp/nextcloud-policy.json
+          docker cp deny-policy.json "$MINIO":/tmp/deny-policy.json
+          mc admin policy create local nextcloud-access /tmp/nextcloud-policy.json
+          mc admin policy create local deny-access /tmp/deny-policy.json
+          mc admin user add local nextcloud nextcloud-secret
+          mc admin user add local ncdeny ncdeny-secret
+          mc admin policy attach local nextcloud-access --user nextcloud
+          mc admin policy attach local deny-access --user ncdeny
+
+      - name: Install Nextcloud 35 on S3 primary storage
+        working-directory: server
+        run: |
+          cat > config/config.php <<'PHP'
+          <?php
+          $CONFIG = [
+            'objectstore' => [
+              'class' => '\\OC\\Files\\ObjectStore\\S3',
+              'arguments' => [
+                'bucket' => 'nc-primary', 'hostname' => '127.0.0.1', 'port' => 9000,
+                'key' => 'nextcloud', 'secret' => 'nextcloud-secret',
+                'use_ssl' => false, 'use_path_style' => true, 'region' => 'us-east-1', 'autocreate' => false,
+              ],
+            ],
+            'loglevel' => 1,
+          ];
+          PHP
+          php occ maintenance:install --database sqlite --admin-user admin --admin-pass "$NC_PASS"
+          php occ app:enable files_external files_versions files_versions_s3 admin_audit
+          # Scenario G is about rmdir itself; with the trash bin on, the delete becomes a cross-storage move.
+          php occ app:disable files_trashbin
+          php occ files_external:create /refusing amazons3 amazons3::accesskey \
+            -c bucket=nc-deny -c hostname=127.0.0.1 -c port=9000 -c use_ssl=false \
+            -c use_path_style=true -c region=us-east-1 -c key=ncdeny -c secret=ncdeny-secret
+          php occ files_external:create /plain amazons3 amazons3::accesskey \
+            -c bucket=nc-plain -c hostname=127.0.0.1 -c port=9000 -c use_ssl=false \
+            -c use_path_style=true -c region=us-east-1 -c key=nextcloud -c secret=nextcloud-secret
+          php -S 127.0.0.1:8080 > ../php-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/status.php && break; sleep 1; done
+          php occ files_versions_s3:status || true
+
+      - name: Upstream fixes, ${{ matrix.variant }}
+        run: OUT=${{ github.workspace }}/evidence bash archiefmeta/tests/Upstream/verify.sh
+
+      - name: Evidence to the job summary
+        if: always()
+        run: |
+          mkdir -p evidence
+          cp versions.txt evidence/ || true
+          cat evidence/evidence.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upstream-fixes-${{ matrix.variant }}
+          path: |
+            evidence/
+            php-server.log
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: archiefmeta
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, zip, curl, xml, mbstring, intl, sqlite3, pdo_sqlite, apcu
+          coverage: none
+          tools: composer
+
+      - name: Nextcloud server master with the server patch
+        run: |
+          git clone --depth 1 https://github.com/nextcloud/server server
+          git -C server submodule update --init --depth 1 3rdparty
+          echo "server master $(git -C server rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+          git -C server apply --verbose "$GITHUB_WORKSPACE/archiefmeta/tests/Upstream/patches/server-batchdelete.patch"
+
+      - name: Install Nextcloud
+        working-directory: server
+        run: |
+          composer i --no-interaction
+          mkdir -p data
+          php occ maintenance:install --database sqlite --admin-user admin --admin-pass admin
+          php occ app:enable files_external
+
+      - name: Server patch unit test
+        working-directory: server
+        run: |
+          PHPUNIT=$(ls lib/composer/bin/phpunit vendor-bin/phpunit/vendor/bin/phpunit 2>/dev/null | head -1)
+          echo "### Amazons3BatchDeleteTest" >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          "$PHPUNIT" --configuration tests/phpunit-autotest.xml --testdox apps/files_external/tests/Storage/Amazons3BatchDeleteTest.php | tee server-unit.txt
+          { echo '```text'; tail -30 server-unit.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  unit-versions:
+    # files_versions_s3 master supports Nextcloud 33-35 (appinfo max-version 35) and tests with
+    # PHPUnit 9, so its suite runs on server stable35, first stock (baseline), then patched.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: archiefmeta
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, zip, curl, xml, mbstring, intl, sqlite3, pdo_sqlite, apcu
+          coverage: none
+          tools: composer
+
+      - name: Nextcloud server stable35 and files_versions_s3 master
+        run: |
+          git clone --depth 1 --branch stable35 https://github.com/nextcloud/server server
+          git -C server submodule update --init --depth 1 3rdparty
+          git clone --depth 1 https://github.com/nextcloud/files_versions_s3 server/apps/files_versions_s3
+          echo "server stable35 $(git -C server rev-parse HEAD), files_versions_s3 master $(git -C server/apps/files_versions_s3 rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install Nextcloud
+        working-directory: server
+        run: |
+          mkdir -p data
+          php occ maintenance:install --database sqlite --admin-user admin --admin-pass admin
+          php occ app:enable files_external files_versions files_versions_s3
+
+      - name: Test dependencies
+        working-directory: server/apps/files_versions_s3
+        run: |
+          composer remove nextcloud/ocp --dev --no-scripts --no-interaction
+          composer i --no-interaction
+
+      - name: files_versions_s3 unit tests, stock (baseline)
+        continue-on-error: true
+        working-directory: server/apps/files_versions_s3
+        run: |
+          echo "### files_versions_s3 unit tests, stock" >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          composer run test:unit -- --testdox | tee ../../../fvs-stock.txt
+          { echo '```text'; tail -40 ../../../fvs-stock.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: files_versions_s3 unit tests, patched
+        if: always()
+        working-directory: server/apps/files_versions_s3
+        run: |
+          git apply --verbose "$GITHUB_WORKSPACE/archiefmeta/tests/Upstream/patches/files_versions_s3-refused-delete.patch"
+          echo "### files_versions_s3 unit tests, patched" >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          composer run test:unit -- --testdox | tee ../../../fvs-patched.txt
+          { echo '```text'; tail -60 ../../../fvs-patched.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
