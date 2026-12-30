@@ -1,0 +1,167 @@
+# SPDX-FileCopyrightText: 2026 Conduction B.V.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# D5 acceptance: a real Nextcloud on S3 object storage with versioning and Object Lock (MinIO), an S3
+# external mount, a local external mount and the standalone resolver. Runs
+# tests/Integration/d5-acceptance.sh and publishes its evidence.
+name: D5 acceptance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [development]
+  pull_request:
+    paths:
+      - 'lib/**'
+      - 'appinfo/**'
+      - 'resolver/**'
+      - 'tests/Integration/d5-acceptance.sh'
+      - '.github/workflows/d5-acceptance.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [stable34, stable35]
+    services:
+      minio:
+        # Upstream MinIO images are no longer pullable; this is the Bitnami legacy build of
+        # RELEASE.2025-04-22T22-12-26Z, the same build the D2 evidence used.
+        image: bitnamilegacy/minio:2025.4.22
+        env:
+          MINIO_ROOT_USER: minioroot
+          MINIO_ROOT_PASSWORD: minioroot-secret
+        ports:
+          - 9000:9000
+    env:
+      AWS_ACCESS_KEY_ID: minioroot
+      AWS_SECRET_ACCESS_KEY: minioroot-secret
+      AWS_DEFAULT_REGION: us-east-1
+      NC_ROOT: ${{ github.workspace }}/server
+      NC_PASS: admin-d5-acceptance
+      RESOLVER_ROOT: ${{ github.workspace }}/archiefmeta/resolver
+      RESOLVER_DB: sqlite:${{ github.workspace }}/resolver-index.sqlite
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: archiefmeta
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, zip, curl, xml, mbstring, intl, sqlite3, pdo_sqlite
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build the sidebar
+        working-directory: archiefmeta
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Nextcloud server
+        run: |
+          git clone --depth 1 --branch ${{ matrix.server }} https://github.com/nextcloud/server server
+          git -C server submodule update --init --depth 1 3rdparty
+
+      - name: Buckets with Object Lock and the two storage accounts
+        run: |
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:9000/minio/health/live && break; sleep 2; done
+          aws --endpoint-url http://127.0.0.1:9000 s3api create-bucket --bucket nc-primary --object-lock-enabled-for-bucket
+          aws --endpoint-url http://127.0.0.1:9000 s3api create-bucket --bucket nc-external --object-lock-enabled-for-bucket
+          MINIO=$(docker ps -qf "ancestor=bitnamilegacy/minio:2025.4.22")
+          mc() { docker exec -e MC_CONFIG_DIR=/tmp/.mc "$MINIO" mc "$@"; }
+          mc alias set local http://127.0.0.1:9000 minioroot minioroot-secret
+          # The account Nextcloud uses: everything on the buckets except bypassing GOVERNANCE retention.
+          cat > nextcloud-policy.json <<'JSON'
+          {"Version":"2012-10-17","Statement":[
+            {"Effect":"Allow","Action":["s3:*"],"Resource":["arn:aws:s3:::nc-primary","arn:aws:s3:::nc-primary/*","arn:aws:s3:::nc-external","arn:aws:s3:::nc-external/*"]},
+            {"Effect":"Deny","Action":["s3:BypassGovernanceRetention"],"Resource":["arn:aws:s3:::*"]}]}
+          JSON
+          # The separate destruction account: may delete versions and bypass GOVERNANCE retention.
+          cat > destruction-policy.json <<'JSON'
+          {"Version":"2012-10-17","Statement":[
+            {"Effect":"Allow","Action":["s3:ListBucketVersions","s3:ListBucket","s3:GetObjectRetention","s3:GetObjectLegalHold","s3:GetObjectVersion","s3:DeleteObject","s3:DeleteObjectVersion","s3:BypassGovernanceRetention"],"Resource":["arn:aws:s3:::nc-primary","arn:aws:s3:::nc-primary/*","arn:aws:s3:::nc-external","arn:aws:s3:::nc-external/*"]}]}
+          JSON
+          docker cp nextcloud-policy.json "$MINIO":/tmp/nextcloud-policy.json
+          docker cp destruction-policy.json "$MINIO":/tmp/destruction-policy.json
+          mc admin policy create local nextcloud-access /tmp/nextcloud-policy.json
+          mc admin policy create local destruction-access /tmp/destruction-policy.json
+          mc admin user add local nextcloud nextcloud-secret
+          mc admin user add local destroyer destroyer-secret
+          mc admin policy attach local nextcloud-access --user nextcloud
+          mc admin policy attach local destruction-access --user destroyer
+
+      - name: Install Nextcloud on S3 primary storage with archiefmeta
+        working-directory: server
+        run: |
+          cat > config/config.php <<'PHP'
+          <?php
+          $CONFIG = [
+            'objectstore' => [
+              'class' => '\\OC\\Files\\ObjectStore\\S3',
+              'arguments' => [
+                'bucket' => 'nc-primary', 'hostname' => '127.0.0.1', 'port' => 9000,
+                'key' => 'nextcloud', 'secret' => 'nextcloud-secret',
+                'use_ssl' => false, 'use_path_style' => true, 'region' => 'us-east-1', 'autocreate' => false,
+              ],
+            ],
+            'loglevel' => 1,
+            // The resolver of this test runs on 127.0.0.1; Nextcloud refuses local addresses by default.
+            'allow_local_remote_servers' => true,
+          ];
+          PHP
+          php occ maintenance:install --database sqlite --admin-user admin --admin-pass "$NC_PASS"
+          cp -r ../archiefmeta apps/archiefmeta
+          rm -rf apps/archiefmeta/.git apps/archiefmeta/node_modules
+          php occ app:enable files_external archiefmeta
+          php occ config:app:set archiefmeta resolver_url --value=http://127.0.0.1:8090
+          php occ config:app:set archiefmeta resolver_token --value=resolver-d5-token --sensitive
+          php occ config:app:set archiefmeta resolver_nextcloud_url --value=http://127.0.0.1:8080
+          mkdir -p "$GITHUB_WORKSPACE/local-mount"
+          php occ files_external:create /local local null::null -c datadir="$GITHUB_WORKSPACE/local-mount"
+          php occ files_external:create /archive amazons3 amazons3::accesskey \
+            -c bucket=nc-external -c hostname=127.0.0.1 -c port=9000 -c use_ssl=false \
+            -c use_path_style=true -c region=us-east-1 -c key=nextcloud -c secret=nextcloud-secret
+          php -S 127.0.0.1:8080 > ../php-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/status.php && break; sleep 1; done
+
+      - name: Resolver
+        run: |
+          (cd archiefmeta/resolver && php tests/run.php)
+          RESOLVER_TOKEN=resolver-d5-token RESOLVER_NEXTCLOUDS=http://127.0.0.1:8080 \
+            php -S 127.0.0.1:8090 -t archiefmeta/resolver/public > resolver-server.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8090/health && break; sleep 1; done
+
+      - name: D5 acceptance
+        run: OUT=${{ github.workspace }}/evidence bash archiefmeta/tests/Integration/d5-acceptance.sh
+
+      - name: Screenshot of the Archive tab after a move across storages
+        if: success()
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/pw && (cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright-core@1.49.1 >/dev/null)
+          NC_URL=http://127.0.0.1:8080/index.php NC_USER=admin PLAYWRIGHT=/tmp/pw/node_modules/playwright-core CHROME=/usr/bin/google-chrome \
+            node archiefmeta/tests/Integration/record-id-screenshot.cjs evidence $(cat evidence/screenshot-targets)
+
+      - name: Evidence to the job summary
+        if: always()
+        run: |
+          cat evidence/evidence.md >> "$GITHUB_STEP_SUMMARY" || true
+          grep archiefmeta server/data/nextcloud.log | tail -80 > evidence/nextcloud-log.jsonl || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d5-evidence-${{ matrix.server }}
+          path: |
+            evidence/
+            php-server.log
+            resolver-server.log
